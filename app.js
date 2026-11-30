@@ -159,7 +159,7 @@ const sample = `从旧书店出来，雨已经停了。巷口修伞的人还没�
 到家我把书搁上窗台，去厨房烧水。水还没开，楼下传来几声自行车铃。我推开窗看了一眼，一个穿蓝色雨衣的小孩正学着骑车，他的父亲跟在后面，手早就松开了。
 后来那本书在窗边放了好些日子。每次经过，我总想起那个铅笔写的字，和那天下午桥上的风。`;
 
-let state = { text: '', author: '', paper: 'ivory', font: 'kai', genre: 'auto', saved: [] };
+let state = { text: '', author: '', paper: 'ivory', font: 'kai', genre: 'auto', savedKey: '' };
 try {
   const draft = JSON.parse(localStorage.getItem('zhijian-draft') || '{}');
   for (const key of ['text', 'author']) if (typeof draft[key] === 'string') state[key] = draft[key];
@@ -167,9 +167,9 @@ try {
   else if (draft.theme === 'dark') { state.paper = 'night'; state.font = 'song'; }
   if (Object.hasOwn(fonts, draft.font)) state.font = draft.font;
   if (['prose', 'verse', 'dialogue'].includes(draft.genre)) state.genre = draft.genre;
-  if (draft.pageMargin === layout.margin && Array.isArray(draft.saved)) state.saved = [...new Set(draft.saved.filter(i => Number.isSafeInteger(i) && i >= 0))];
+  if (typeof draft.savedKey === 'string') state.savedKey = draft.savedKey;
 } catch {}
-function persist() { try { localStorage.setItem('zhijian-draft', JSON.stringify({ ...state, pageMargin: layout.margin })); } catch {} }
+function persist() { try { localStorage.setItem('zhijian-draft', JSON.stringify(state)); } catch {} }
 
 const glyphs = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh', { granularity: 'grapheme' }) : null;
 const split = text => glyphs ? Array.from(glyphs.segment(text), item => item.segment) : Array.from(text);
@@ -603,19 +603,93 @@ async function makeImage(canvas, lines, paperKey, fontKey, pageIndex, totalPages
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG')), 'image/png'));
 }
 
-let generation = 0, current = 0, pages = [], pageStyle, originalURL = '', currentFile;
+let generation = 0, current = 0, pages = [], pageStyle, originalURL = '', saving = false;
 const imageCache = new Map();
 let request = 0;
-function savedStatus() {
-  if (!state.saved.length) return '';
-  return state.saved.length === pages.length ? '已确认全部保存到相册' : '已确认保存 ' + state.saved.length + ' / ' + pages.length + ' 页';
+const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+  (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.userAgent));
+const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
+
+function currentRenderKey() {
+  const text = state.text.trim() ? state.text : sample;
+  const author = state.text.trim() ? state.author : '';
+  return [text, author, state.paper, state.font, state.genre, layout.margin].join('\0');
+}
+
+function extractTitle(text) {
+  const lines = text.replace(/\r\n|[\r\u2028\u2029]/gu, '\n').split('\n').map(s => s.trim()).filter(Boolean);
+  if (!lines.length) return '';
+  let candidate = lines[0]
+    .replace(/^#+\s*/, '')
+    .replace(/^(?:《([^》]+)》|「([^」]+)」|『([^』]+)』|【([^】]+)】|“([^”]+)”|\[([^\]]+)\])$/, (_, ...m) => m.find(Boolean) || '')
+    .trim();
+
+  // Standalone short heading line without sentence-ending punctuation
+  const isHeading = lines.length > 1 && split(candidate).length <= 20 && !/[。！？.!?]$/.test(candidate);
+  if (!isHeading) {
+    const firstSentence = candidate.split(/[。！？!?]/u)[0].trim();
+    const sentChars = split(firstSentence);
+    if (sentChars.length >= 2 && sentChars.length <= 16) {
+      candidate = firstSentence;
+    } else {
+      const firstClause = firstSentence.split(/[，、；,;：:]/u)[0].trim();
+      const clauseChars = split(firstClause);
+      if (clauseChars.length >= 4 && clauseChars.length <= 16) {
+        candidate = firstClause;
+      } else {
+        candidate = split(firstSentence || candidate).slice(0, 16).join('');
+      }
+    }
+  }
+
+  // Strip OS-reserved filename chars (Windows / Android FAT / macOS / iOS Files)
+  candidate = candidate
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[.\s\-_]+|[.\s\-_]+$/g, '');
+
+  const chars = split(candidate);
+  return chars.length > 18 ? chars.slice(0, 18).join('').replace(/[.\s\-_]+$/g, '') : candidate;
+}
+
+function documentBaseName() {
+  const text = state.text.trim() ? state.text : sample;
+  return extractTitle(text) || (papers[state.paper].label + '-' + fonts[state.font].label);
+}
+
+function pageFileName(index) {
+  const base = documentBaseName();
+  if (pages.length <= 1) return base + '.png';
+  const pad = Math.max(2, String(pages.length).length);
+  return base + '-' + String(index + 1).padStart(pad, '0') + '.png';
+}
+
+function saveButtonLabel() {
+  if (state.savedKey && state.savedKey === currentRenderKey()) return '已保存';
+  return pages.length > 1 ? '保存 ' + pages.length + ' 张' : '保存图片';
+}
+
+async function buildPageFile(index) {
+  const cached = imageCache.get(index);
+  if (cached) return cached;
+  const canvas = document.createElement('canvas');
+  try {
+    canvas.width = width;
+    canvas.height = height;
+    const blob = await makeImage(canvas, pages[index], state.paper, state.font, index, pages.length, pageStyle.size, pageStyle.genre);
+    const file = new File([blob], pageFileName(index), { type: 'image/png' });
+    if (imageCache.size >= 4) imageCache.delete(imageCache.keys().next().value);
+    imageCache.set(index, file);
+    return file;
+  } finally {
+    canvas.width = canvas.height = 1;
+  }
 }
 
 async function display(index) {
   if (!pages[index]) return;
   const ticket = ++request;
   current = index;
-  currentFile = null;
   $('save').disabled = true;
   $('prev').disabled = index === 0;
   $('next').disabled = index === pages.length - 1;
@@ -624,34 +698,20 @@ async function display(index) {
   $('pageImage').hidden = true;
   $('loading').textContent = '正在生成书页…';
   $('loading').hidden = false;
-  if ($('saver').open) updateOriginal();
-  const canvas = document.createElement('canvas');
   try {
-    let file = imageCache.get(index);
-    if (!file) {
-      canvas.width = width;
-      canvas.height = height;
-      const blob = await makeImage(canvas, pages[index], state.paper, state.font, index, pages.length, pageStyle.size, pageStyle.genre);
-      if (ticket !== request) return;
-      const name = papers[state.paper].label + '-' + fonts[state.font].label + '-' + String(index + 1).padStart(3, '0') + '.png';
-      file = new File([blob], name, {type:'image/png'});
-      if (imageCache.size >= 3) imageCache.delete(imageCache.keys().next().value);
-      imageCache.set(index, file);
-    }
+    const file = await buildPageFile(index);
+    if (ticket !== request) return;
     if (originalURL) URL.revokeObjectURL(originalURL);
     originalURL = URL.createObjectURL(file);
-    currentFile = file;
     $('pageImage').src = originalURL;
     $('pageImage').alt = pages[index].map(line => line.text).join('');
     $('pageImage').hidden = false;
     $('loading').hidden = true;
-    $('save').disabled = false;
-    $('save').querySelector('span').textContent = state.saved.includes(index) ? '已确认保存' : '保存到相册';
-    if ($('saver').open) updateOriginal();
+    $('save').disabled = saving;
+    $('save').querySelector('span').textContent = saveButtonLabel();
   } catch {
     if (ticket === request) $('loading').textContent = '生成失败，请重新预览。';
   } finally {
-    canvas.width = canvas.height = 1;
     if (ticket === request) $('sheet').setAttribute('aria-busy', 'false');
   }
 }
@@ -660,7 +720,6 @@ async function render() {
   const token = ++generation;
   request++;
   imageCache.clear();
-  currentFile = null;
   pages = [];
   const f = fonts[state.font], p = papers[state.paper];
   const text = state.text.trim() ? state.text : sample;
@@ -672,7 +731,7 @@ async function render() {
   $('sheet').setAttribute('aria-busy', 'true');
   $('counter').textContent = '…';
   $('status').textContent = '';
-  $('save').querySelector('span').textContent = '保存到相册';
+  $('save').querySelector('span').textContent = '保存图片';
   document.body.dataset.paper = state.paper;
   document.querySelector('meta[name=theme-color]').content = p.themeColor;
   const genreNames = { prose: '散文', verse: '诗歌', dialogue: '对话' };
@@ -690,7 +749,7 @@ async function render() {
     widthCaches.clear();
     pageStyle = paginate(text, author, p, f, state.genre);
     pages = pageStyle.pages;
-    $('status').textContent = [fontFailed ? '已使用设备字体排版。' : '', savedStatus()].filter(Boolean).join(' ');
+    if (fontFailed) $('status').textContent = '已使用设备字体排版。';
     await display(0);
   } catch {
     if (token === generation) {
@@ -709,9 +768,8 @@ document.addEventListener('pointerdown', e => {
   if (!$('genreMenu').contains(e.target) && !$('genreToggle').contains(e.target)) setGenreMenu(false);
 });
 function selectStyle(property, key) {
-  if (state[property] === key) return;
+  if (state[property] === key || saving) return;
   state[property] = key;
-  state.saved = [];
   persist();
   render();
 }
@@ -757,7 +815,6 @@ $('editorForm').onsubmit = e => {
     $('bodyText').reportValidity();
     return;
   }
-  if (state.text !== $('bodyText').value || state.author !== $('author').value.trim()) state.saved = [];
   state.text = $('bodyText').value;
   state.author = $('author').value.trim();
   persist();
@@ -768,40 +825,186 @@ $('editorForm').onsubmit = e => {
 
 document.querySelectorAll('dialog .close').forEach(button => button.onclick = () => button.closest('dialog').close());
 
-function updateOriginal() {
-  const saved = state.saved.includes(current);
-  $('original').hidden = !currentFile;
-  $('download').hidden = !currentFile;
-  if (currentFile) {
-    $('original').src = originalURL;
-    $('download').href = originalURL;
-    $('download').download = currentFile.name;
-  }
-  $('saveCount').textContent = (current + 1) + ' / ' + pages.length;
-  $('saveHint').textContent = [savedStatus(), '长按原图，选择「存储到照片」或「保存图片」。'].filter(Boolean).join('。');
-  $('backPage').disabled = current === 0;
-  $('forwardPage').disabled = current === pages.length - 1;
-  $('confirmSaved').disabled = !currentFile || saved;
-  $('confirmSaved').textContent = saved ? '已确认保存此页' : '我已保存此页';
+const crcTable = new Uint32Array(256);
+for (let i = 0; i < 256; i++) {
+  let c = i;
+  for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+  crcTable[i] = c >>> 0;
 }
-$('backPage').onclick = () => display(current - 1);
-$('forwardPage').onclick = () => display(current + 1);
-$('save').onclick = () => {
+
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = crcTable[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+async function packZip(files) {
+  const enc = new TextEncoder();
+  const now = new Date();
+  const dosTime = (now.getHours() << 11) | (now.getMinutes() << 5) | (now.getSeconds() >> 1);
+  const dosDate = ((Math.max(1980, now.getFullYear()) - 1980) << 9) | ((now.getMonth() + 1) << 5) | now.getDate();
+  const localParts = [];
+  const centralParts = [];
+  let offset = 0;
+
+  for (const file of files) {
+    const nameBytes = enc.encode(file.name);
+    const data = new Uint8Array(await file.arrayBuffer());
+    const crc = crc32(data);
+
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034b50, true);
+    local.setUint16(4, 20, true);
+    local.setUint16(6, 0x0800, true);
+    local.setUint16(8, 0, true);
+    local.setUint16(10, dosTime, true);
+    local.setUint16(12, dosDate, true);
+    local.setUint32(14, crc, true);
+    local.setUint32(18, data.length, true);
+    local.setUint32(22, data.length, true);
+    local.setUint16(26, nameBytes.length, true);
+    local.setUint16(28, 0, true);
+    localParts.push(new Uint8Array(local.buffer), nameBytes, data);
+
+    const central = new DataView(new ArrayBuffer(46));
+    central.setUint32(0, 0x02014b50, true);
+    central.setUint16(4, 20, true);
+    central.setUint16(6, 20, true);
+    central.setUint16(8, 0x0800, true);
+    central.setUint16(10, 0, true);
+    central.setUint16(12, dosTime, true);
+    central.setUint16(14, dosDate, true);
+    central.setUint32(16, crc, true);
+    central.setUint32(20, data.length, true);
+    central.setUint32(24, data.length, true);
+    central.setUint16(28, nameBytes.length, true);
+    central.setUint16(30, 0, true);
+    central.setUint16(32, 0, true);
+    central.setUint16(34, 0, true);
+    central.setUint16(36, 0, true);
+    central.setUint32(38, 0, true);
+    central.setUint32(42, offset, true);
+    centralParts.push(new Uint8Array(central.buffer), nameBytes);
+
+    offset += 30 + nameBytes.length + data.length;
+  }
+
+  let centralSize = 0;
+  for (const part of centralParts) centralSize += part.length;
+
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true);
+  end.setUint16(4, 0, true);
+  end.setUint16(6, 0, true);
+  end.setUint16(8, files.length, true);
+  end.setUint16(10, files.length, true);
+  end.setUint32(12, centralSize, true);
+  end.setUint32(16, offset, true);
+  end.setUint16(20, 0, true);
+
+  return new Blob([...localParts, ...centralParts, new Uint8Array(end.buffer)], { type: 'application/zip' });
+}
+
+function triggerDownload(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
+
+$('save').onclick = async () => {
   setGenreMenu(false);
-  if (!currentFile) return;
-  $('saver').showModal();
-  updateOriginal();
-};
-$('confirmSaved').onclick = () => {
-  if (!currentFile || state.saved.includes(current)) return;
-  state.saved.push(current);
-  persist();
-  $('status').textContent = savedStatus();
-  $('save').querySelector('span').textContent = '已确认保存';
-  const remaining = pages.findIndex((_, i) => i > current && !state.saved.includes(i));
-  const next = remaining >= 0 ? remaining : pages.findIndex((_, i) => !state.saved.includes(i));
-  if (next >= 0) display(next);
-  else $('saver').close();
+  if (!pages.length || saving) return;
+
+  const key = currentRenderKey();
+  if (state.savedKey === key) {
+    $('status').textContent = isMobile ? '已经存入过相册' : '已经保存过当前图片';
+    return;
+  }
+
+  if (isWeChat) {
+    $('status').textContent = '微信内请直接长按上方书页图片存入相册';
+    return;
+  }
+
+  saving = true;
+  const token = generation;
+  $('save').disabled = true;
+  const labelEl = $('save').querySelector('span');
+  const total = pages.length;
+  const baseName = documentBaseName();
+
+  try {
+    // Desktop: single-file Save As picker (allows Downloads, Desktop, and any folder without Chrome's folder-picker block)
+    if (!isMobile) {
+      const isMulti = total > 1;
+      const targetName = isMulti ? baseName + '.zip' : pageFileName(0);
+      let handle = null;
+      if (typeof window.showSaveFilePicker === 'function') {
+        const t0 = performance.now();
+        try {
+          handle = await window.showSaveFilePicker({
+            id: 'long-text-cards',
+            suggestedName: targetName,
+            types: [isMulti
+              ? { description: 'ZIP 压缩包', accept: { 'application/zip': ['.zip'] } }
+              : { description: 'PNG 图片', accept: { 'image/png': ['.png'] } }]
+          });
+        } catch (err) {
+          if (err && err.name === 'AbortError' && performance.now() - t0 > 120) return;
+        }
+      }
+
+      const files = [];
+      for (let i = 0; i < total; i++) {
+        if (token !== generation) return;
+        labelEl.textContent = isMulti ? '打包中 ' + (i + 1) + '/' + total : '保存中…';
+        files.push(await buildPageFile(i));
+      }
+      const output = isMulti ? await packZip(files) : files[0];
+
+      if (handle) {
+        const writable = await handle.createWritable();
+        await writable.write(output);
+        await writable.close();
+        state.savedKey = key;
+        persist();
+        $('status').textContent = '已保存「' + handle.name + '」';
+        return;
+      }
+
+      triggerDownload(output, targetName);
+      state.savedKey = key;
+      persist();
+      $('status').textContent = isMulti ? '已保存完成「' + targetName + '」' : '已保存完成';
+      return;
+    }
+
+    // Mobile: direct PNG downloads without share sheet or intermediate modal
+    for (let i = 0; i < total; i++) {
+      if (token !== generation) return;
+      if (total > 1) labelEl.textContent = '保存中 ' + (i + 1) + '/' + total;
+      const file = await buildPageFile(i);
+      triggerDownload(file, file.name);
+      if (i + 1 < total) await new Promise(r => setTimeout(r, 220));
+    }
+    state.savedKey = key;
+    persist();
+    $('status').textContent = total > 1 ? '已保存完成，共 ' + total + ' 张图片' : '已保存完成';
+  } catch (error) {
+    if (error && error.name === 'AbortError') return;
+    $('status').textContent = '保存失败，请重试';
+  } finally {
+    saving = false;
+    if (token === generation) {
+      $('save').disabled = false;
+      labelEl.textContent = saveButtonLabel();
+    }
+  }
 };
 
 if (state.text.trim()) $('edit').querySelector('span').textContent = '编辑文字';
