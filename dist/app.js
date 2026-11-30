@@ -541,14 +541,14 @@ async function makeImage(canvas, lines, paperKey, fontKey, pageIndex, totalPages
         ctx.globalAlpha = 0.36;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(width - layout.margin - 52, line.y - size * 1.1);
-        ctx.lineTo(width - layout.margin, line.y - size * 1.1);
+        ctx.moveTo(width / 2 - 26, line.y - size * 1.1);
+        ctx.lineTo(width / 2 + 26, line.y - size * 1.1);
         ctx.stroke();
         ctx.restore();
       }
       ctx.font = line.sigFont;
       ctx.fillStyle = `rgba(${ir},${ig},${ib},0.78)`;
-      let sx = width - layout.margin - line.total;
+      let sx = (width - line.total) / 2;
       for (const it of line.items) {
         ctx.fillText(it.ch, sx + it.leftShift, line.y);
         sx += it.advance;
