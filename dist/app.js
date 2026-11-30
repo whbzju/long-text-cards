@@ -159,7 +159,7 @@ const sample = `从旧书店出来，雨已经停了。巷口修伞的人还没�
 到家我把书搁上窗台，去厨房烧水。水还没开，楼下传来几声自行车铃。我推开窗看了一眼，一个穿蓝色雨衣的小孩正学着骑车，他的父亲跟在后面，手早就松开了。
 后来那本书在窗边放了好些日子。每次经过，我总想起那个铅笔写的字，和那天下午桥上的风。`;
 
-let state = { text: '', author: '', paper: 'ivory', font: 'kai', genre: 'auto', savedKey: '' };
+let state = { text: '', author: '', paper: 'ivory', font: 'kai', genre: 'auto', savedKey: '', albumPages: [] };
 try {
   const draft = JSON.parse(localStorage.getItem('zhijian-draft') || '{}');
   for (const key of ['text', 'author']) if (typeof draft[key] === 'string') state[key] = draft[key];
@@ -168,6 +168,7 @@ try {
   if (Object.hasOwn(fonts, draft.font)) state.font = draft.font;
   if (['prose', 'verse', 'dialogue'].includes(draft.genre)) state.genre = draft.genre;
   if (typeof draft.savedKey === 'string') state.savedKey = draft.savedKey;
+  if (Array.isArray(draft.albumPages)) state.albumPages = [...new Set(draft.albumPages.filter(i => Number.isSafeInteger(i) && i >= 0))];
 } catch {}
 function persist() { try { localStorage.setItem('zhijian-draft', JSON.stringify(state)); } catch {} }
 
@@ -608,6 +609,8 @@ const imageCache = new Map();
 let request = 0;
 const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
   (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.userAgent));
+const isAppleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) ||
+  (navigator.maxTouchPoints > 1 && /Mac/i.test(navigator.userAgent));
 const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
 
 function currentRenderKey() {
@@ -665,7 +668,8 @@ function pageFileName(index) {
 }
 
 function saveButtonLabel() {
-  if (state.savedKey && state.savedKey === currentRenderKey()) return '已保存';
+  if (isAppleMobile && !isWeChat) return state.albumPages.includes(current) ? '已确认保存此页' : '保存到相册';
+  if (state.savedKey && state.savedKey === currentRenderKey()) return isMobile ? '已发起下载' : '已保存';
   return pages.length > 1 ? '保存 ' + pages.length + ' 张' : '保存图片';
 }
 
@@ -731,7 +735,7 @@ async function render() {
   $('sheet').setAttribute('aria-busy', 'true');
   $('counter').textContent = '…';
   $('status').textContent = '';
-  $('save').querySelector('span').textContent = '保存图片';
+  $('save').querySelector('span').textContent = saveButtonLabel();
   document.body.dataset.paper = state.paper;
   document.querySelector('meta[name=theme-color]').content = p.themeColor;
   const genreNames = { prose: '散文', verse: '诗歌', dialogue: '对话' };
@@ -769,6 +773,7 @@ document.addEventListener('pointerdown', e => {
 });
 function selectStyle(property, key) {
   if (state[property] === key || saving) return;
+  state.albumPages = [];
   state[property] = key;
   persist();
   render();
@@ -815,6 +820,7 @@ $('editorForm').onsubmit = e => {
     $('bodyText').reportValidity();
     return;
   }
+  if (state.text !== $('bodyText').value || state.author !== $('author').value.trim()) state.albumPages = [];
   state.text = $('bodyText').value;
   state.author = $('author').value.trim();
   persist();
@@ -916,18 +922,76 @@ function triggerDownload(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
+let photoPage = 0;
+let photoRequest = 0;
+function openAlbumPage(index) {
+  const ticket = ++photoRequest;
+  photoPage = index;
+  const dialog = $('photoDialog'), img = $('photoOriginal'), confirm = $('photoConfirm');
+  if (!dialog.open) dialog.showModal();
+  img.hidden = true;
+  confirm.disabled = true;
+  const alreadyConfirmed = state.albumPages.includes(index);
+  confirm.textContent = alreadyConfirmed ? '完成' : '我已保存此页';
+  $('photoProgress').textContent = '正在准备原图…';
+  const currentRequest = () => ticket === photoRequest && dialog.open;
+  const failed = () => {
+    if (currentRequest()) $('photoProgress').textContent = '原图加载失败，请关闭后重试。';
+  };
+  buildPageFile(index).then(file => {
+    if (!currentRequest()) return;
+    const reader = new FileReader();
+    reader.onerror = failed;
+    reader.onload = () => {
+      if (!currentRequest()) return;
+      img.onload = () => {
+        if (!currentRequest()) return;
+        img.hidden = false;
+        confirm.disabled = false;
+        $('photoProgress').textContent = '第 ' + (index + 1) + ' / ' + pages.length + ' 页'
+          + (alreadyConfirmed ? ' · 此页已确认保存' : '');
+      };
+      img.onerror = failed;
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  }).catch(failed);
+}
+$('photoDialog').addEventListener('close', () => {
+  photoRequest++;
+  const img = $('photoOriginal');
+  img.onload = img.onerror = null;
+  img.removeAttribute('src');
+  $('save').querySelector('span').textContent = saveButtonLabel();
+});
+$('photoConfirm').onclick = () => {
+  if (!state.albumPages.includes(photoPage)) {
+    state.albumPages.push(photoPage);
+    persist();
+    $('status').textContent = '已确认保存 ' + state.albumPages.length + ' / ' + pages.length + ' 页';
+    const next = pages.findIndex((_, i) => i > photoPage && !state.albumPages.includes(i));
+    const pending = next >= 0 ? next : pages.findIndex((_, i) => !state.albumPages.includes(i));
+    if (pending >= 0) { openAlbumPage(pending); return; }
+  }
+  $('photoDialog').close();
+};
+
 $('save').onclick = async () => {
   setGenreMenu(false);
   if (!pages.length || saving) return;
 
-  const key = currentRenderKey();
-  if (state.savedKey === key) {
-    $('status').textContent = isMobile ? '已经存入过相册' : '已经保存过当前图片';
+  if (isWeChat) {
+    $('status').textContent = '微信内请直接长按上方书页图片存入相册';
     return;
   }
 
-  if (isWeChat) {
-    $('status').textContent = '微信内请直接长按上方书页图片存入相册';
+  if (isAppleMobile) {
+    openAlbumPage(current);
+    return;
+  }
+  const key = currentRenderKey();
+  if (state.savedKey === key && !isMobile) {
+    $('status').textContent = '已经保存过当前图片';
     return;
   }
 
@@ -994,7 +1058,7 @@ $('save').onclick = async () => {
     }
     state.savedKey = key;
     persist();
-    $('status').textContent = total > 1 ? '已保存完成，共 ' + total + ' 张图片' : '已保存完成';
+    $('status').textContent = '已发起图片下载，请在浏览器下载记录中查看。';
   } catch (error) {
     if (error && error.name === 'AbortError') return;
     $('status').textContent = '保存失败，请重试';
