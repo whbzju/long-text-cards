@@ -1,11 +1,12 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const width = 1080, height = 1530;
-const layout = { size: 42, margin: 120, top: 148, bottom: 166, folioY: 1456 };
+const layout = { margin: 120, top: 148, bottom: 166, folioY: 1456 };
 
 const papers = {
   ivory: {
     label: '素宣',
+    craft: 'wove',
     themeColor: '#e7e2d7',
     paper: [245, 241, 232],
     ink: [45, 41, 38],
@@ -13,60 +14,88 @@ const papers = {
     isDark: false,
     leading: 76,
     gap: 20,
-    mottle: 3.6,
-    grain: 5.5,
-    fiberDark: 'rgba(116,98,74,0.038)',
+    mottle: 3.4,
+    grain: 5.2,
+    fibers: 38,
+    fiberDark: 'rgba(116,98,74,0.036)',
     fiberLight: 'rgba(255,253,248,0.055)',
     vignette: 'rgba(92,78,56,0.036)',
     spine: 'rgba(84,70,50,0.032)',
-    absorb: 0.062
+    absorb: 0.06
   },
   parchment: {
     label: '旧笺',
+    craft: 'laid',
     themeColor: '#ddd3c0',
-    paper: [236, 227, 210],
-    ink: [53, 45, 36],
+    paper: [236, 226, 206],
+    ink: [54, 44, 34],
     muted: '#8b7d6b',
     isDark: false,
     leading: 76,
     gap: 20,
-    mottle: 4.5,
-    grain: 6.6,
-    fiberDark: 'rgba(112,86,56,0.048)',
+    mottle: 4.8,
+    grain: 6.4,
+    fibers: 52,
+    fiberDark: 'rgba(112,84,52,0.048)',
     fiberLight: 'rgba(255,250,238,0.06)',
-    vignette: 'rgba(96,74,46,0.048)',
-    spine: 'rgba(88,66,40,0.04)',
-    absorb: 0.068
+    fleckColor: 'rgba(104,76,44,0.11)',
+    vignette: 'rgba(96,74,46,0.052)',
+    spine: 'rgba(88,66,40,0.042)',
+    absorb: 0.07
+  },
+  cotton: {
+    label: '棉麻',
+    craft: 'cotton',
+    themeColor: '#e0ded8',
+    paper: [239, 236, 230],
+    ink: [40, 39, 37],
+    muted: '#817d75',
+    isDark: false,
+    leading: 76,
+    gap: 20,
+    mottle: 3.8,
+    grain: 5.0,
+    emboss: 3.8,
+    fibers: 58,
+    fiberDark: 'rgba(96,90,80,0.042)',
+    fiberLight: 'rgba(255,255,252,0.075)',
+    vignette: 'rgba(68,64,56,0.042)',
+    spine: 'rgba(62,58,50,0.036)',
+    absorb: 0.066
   },
   celadon: {
     label: '竹青',
+    craft: 'bamboo',
     themeColor: '#d6dfd6',
-    paper: [230, 236, 230],
-    ink: [38, 48, 42],
+    paper: [229, 236, 229],
+    ink: [36, 48, 41],
     muted: '#748379',
     isDark: false,
     leading: 76,
     gap: 20,
-    mottle: 3.4,
-    grain: 5.2,
-    fiberDark: 'rgba(66,90,74,0.036)',
-    fiberLight: 'rgba(248,255,250,0.05)',
-    vignette: 'rgba(54,76,62,0.034)',
-    spine: 'rgba(50,72,58,0.03)',
+    mottle: 3.3,
+    grain: 4.8,
+    fibers: 64,
+    fiberDark: 'rgba(64,90,72,0.038)',
+    fiberLight: 'rgba(248,255,250,0.055)',
+    vignette: 'rgba(54,76,62,0.036)',
+    spine: 'rgba(50,72,58,0.032)',
     absorb: 0.058
   },
   night: {
     label: '松烟',
+    craft: 'velvet',
     themeColor: '#141413',
-    paper: [28, 27, 25],
-    ink: [203, 196, 184],
+    paper: [27, 26, 24],
+    ink: [204, 197, 185],
     muted: '#7b756a',
     isDark: true,
     leading: 80,
     gap: 22,
-    mottle: 2.2,
-    grain: 3.8,
-    fiberDark: 'rgba(0,0,0,0.08)',
+    mottle: 2.0,
+    grain: 3.6,
+    fibers: 26,
+    fiberDark: 'rgba(0,0,0,0.085)',
     fiberLight: 'rgba(255,248,236,0.025)',
     vignette: 'rgba(0,0,0,0.14)',
     spine: 'rgba(0,0,0,0.18)',
@@ -74,9 +103,53 @@ const papers = {
   }
 };
 
+// Per-font optical sizing & tracking compensation so visual density stays balanced across typefaces
 const fonts = {
-  kai: { family: 'PaperKai', fallback: '"Kaiti SC","STKaiti","Songti SC","Noto Serif CJK SC",serif', tracking: 1.6, nightTracking: 2.0 },
-  song: { family: 'PaperSong', fallback: '"Songti SC","STSong","Noto Serif CJK SC",serif', tracking: 2.0, nightTracking: 2.3 }
+  kai: {
+    label: '文楷',
+    family: 'PaperKai',
+    fallback: '"Kaiti SC","STKaiti","Songti SC","Noto Serif CJK SC",serif',
+    size: 42,
+    tracking: 1.6,
+    nightTracking: 2.0,
+    leadingOffset: 0
+  },
+  song: {
+    label: '宋体',
+    family: 'PaperSong',
+    fallback: '"Songti SC","STSong","Noto Serif CJK SC",serif',
+    size: 42,
+    tracking: 2.0,
+    nightTracking: 2.3,
+    leadingOffset: 0
+  },
+  fang: {
+    label: '仿宋',
+    family: 'PaperFang',
+    fallback: '"STFangsong","FangSong","Songti SC",serif',
+    size: 44,
+    tracking: 1.4,
+    nightTracking: 1.8,
+    leadingOffset: 0
+  },
+  ming: {
+    label: '明朝',
+    family: 'PaperMing',
+    fallback: '"Songti SC","STSong","Noto Serif CJK SC",serif',
+    size: 43,
+    tracking: 1.8,
+    nightTracking: 2.2,
+    leadingOffset: 0
+  },
+  hei: {
+    label: '晰黑',
+    family: 'PaperHei',
+    fallback: '-apple-system,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif',
+    size: 40,
+    tracking: 1.6,
+    nightTracking: 2.0,
+    leadingOffset: -2
+  }
 };
 
 const sample = `从旧书店出来，雨已经停了。巷口修伞的人还没收摊，把一把把撑开的伞倒过来，搁在矮墙上晾。路过的人都放慢了脚步，好像那里种着一排说不出名字的花。
@@ -109,7 +182,7 @@ const isCJK = /[\u4e00-\u9fff]/;
 
 const measure = document.createElement('canvas').getContext('2d');
 const widthCaches = new Map();
-const face = (f, size = layout.size) => size + 'px ' + f.family + ',' + f.fallback;
+const face = (f, size = f.size) => size + 'px ' + f.family + ',' + f.fallback;
 
 function charWidth(ch, fontStr) {
   let cache = widthCaches.get(fontStr);
@@ -201,7 +274,8 @@ function wrap(text, available, indent, fontStr, size, tracking, optical = true) 
 }
 
 function paginate(text, author, p, f) {
-  const size = layout.size;
+  const size = f.size;
+  const leading = p.leading + f.leadingOffset;
   const tracking = p.isDark ? f.nightTracking : f.tracking;
   const bodyFont = face(f, size);
   const available = width - 2 * layout.margin;
@@ -221,9 +295,9 @@ function paginate(text, author, p, f) {
     const lines = wrap(para, available, indent, bodyFont, size, tracking, true);
     for (let i = 0; i < lines.length; i++) {
       const needsTwoLines = (i === 0 && lines.length > 1) || lines.length - i === 2;
-      if (y > limit || (page.length && needsTwoLines && y + p.leading > limit)) next();
+      if (y > limit || (page.length && needsTwoLines && y + leading > limit)) next();
       page.push({ ...lines[i], y });
-      y += p.leading;
+      y += leading;
     }
     y += p.gap;
   }
@@ -235,14 +309,14 @@ function paginate(text, author, p, f) {
     const sigLeading = Math.round(sigSize * 1.55);
     const signed = wrap(author.trim(), available, 0, sigFont, sigSize, sigTracking, false);
     const signatureHeight = (signed.length - 1) * sigLeading;
-    const minSigOffset = p.leading * 1.65;
+    const minSigOffset = leading * 1.65;
 
     if (page.length && page.at(-1).y + minSigOffset + signatureHeight > limit) {
       const tail = page.splice(-Math.min(2, page.length));
       if (page.length) next();
-      tail.forEach((item, i) => page.push({ ...item, y: layout.top + size + i * p.leading }));
+      tail.forEach((item, i) => page.push({ ...item, y: layout.top + size + i * leading }));
     }
-    const base = Math.min(limit - signatureHeight, (page.at(-1)?.y ?? layout.top) + p.leading * 1.85);
+    const base = Math.min(limit - signatureHeight, (page.at(-1)?.y ?? layout.top) + leading * 1.85);
     signed.forEach((line, i) => page.push({
       ...line,
       signed: true,
@@ -264,6 +338,22 @@ function mulberry32(seed) {
   };
 }
 
+function makePeriodicNoise(gridSize, rand) {
+  const grid = new Float32Array(gridSize * gridSize);
+  for (let i = 0; i < grid.length; i++) grid[i] = (rand() - 0.5) * 2;
+  return (x, y, span) => {
+    const gx = ((x % span) + span) % span / span * gridSize;
+    const gy = ((y % span) + span) % span / span * gridSize;
+    const x0 = Math.floor(gx) % gridSize, y0 = Math.floor(gy) % gridSize;
+    const x1 = (x0 + 1) % gridSize, y1 = (y0 + 1) % gridSize;
+    const fx = gx - Math.floor(gx), fy = gy - Math.floor(gy);
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const a = grid[y0 * gridSize + x0] + (grid[y0 * gridSize + x1] - grid[y0 * gridSize + x0]) * sx;
+    const b = grid[y1 * gridSize + x0] + (grid[y1 * gridSize + x1] - grid[y1 * gridSize + x0]) * sx;
+    return a + (b - a) * sy;
+  };
+}
+
 const tileCache = new Map();
 function getPaperTile(key) {
   if (tileCache.has(key)) return tileCache.get(key);
@@ -274,54 +364,76 @@ function getPaperTile(key) {
   const ctx = tile.getContext('2d');
   const img = ctx.createImageData(S, S);
   const data = img.data;
-  const rand = mulberry32(4219);
+  const rand = mulberry32(4219 + key.length * 131);
 
-  // Layer 1: Low-frequency seamless pulp mottle (16x16 periodic value noise)
-  const G = 16;
-  const grid = new Float32Array(G * G);
-  for (let i = 0; i < G * G; i++) grid[i] = (rand() - 0.5) * 2;
+  const mottleNoise = makePeriodicNoise(16, rand);
+  const toothNoise = p.craft === 'cotton' ? makePeriodicNoise(64, rand) : null;
 
-  const sampleMottle = (x, y) => {
-    const gx = (x / S) * G, gy = (y / S) * G;
-    const x0 = Math.floor(gx) % G, y0 = Math.floor(gy) % G;
-    const x1 = (x0 + 1) % G, y1 = (y0 + 1) % G;
-    const fx = gx - Math.floor(gx), fy = gy - Math.floor(gy);
-    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
-    const a = grid[y0 * G + x0] + (grid[y0 * G + x1] - grid[y0 * G + x0]) * sx;
-    const b = grid[y1 * G + x0] + (grid[y1 * G + x1] - grid[y1 * G + x0]) * sx;
-    return a + (b - a) * sy;
-  };
-
-  // Layer 2: Triangular micro paper grain
   const [r0, g0, b0] = p.paper;
   const clamp = v => Math.max(0, Math.min(255, Math.round(v)));
+
   for (let y = 0; y < S; y++) {
+    // Subtle laid-paper horizontal wire modulation for vintage parchment (16px pitch)
+    const laidWave = p.craft === 'laid' ? Math.sin((y / 16) * Math.PI * 2) * 1.45 : 0;
     for (let x = 0; x < S; x++) {
       const idx = (y * S + x) * 4;
-      const mottle = sampleMottle(x, y) * p.mottle;
+      const mottle = mottleNoise(x, y, S) * p.mottle;
       const grain = ((rand() + rand()) - 1) * p.grain;
+      let craftDelta = laidWave;
+
+      if (p.craft === 'laid') {
+        // Ultra-faint vertical chain wire mark every 128px
+        const dChain = Math.min(x % 128, 128 - (x % 128));
+        if (dChain < 2) craftDelta -= (2 - dChain) * 0.55;
+      } else if (toothNoise) {
+        // Cold-press directional micro-emboss: top-left grazing light over cotton tooth
+        const h0 = toothNoise(x, y, S);
+        const hx = toothNoise(x + 2, y, S);
+        const hy = toothNoise(x, y + 2, S);
+        craftDelta += ((h0 - hx) + (h0 - hy)) * p.emboss;
+      }
+
       const warm = mottle * 0.18;
-      data[idx] = clamp(r0 + mottle + grain + warm);
-      data[idx + 1] = clamp(g0 + mottle + grain);
-      data[idx + 2] = clamp(b0 + mottle + grain - warm);
+      const delta = mottle + grain + craftDelta;
+      data[idx] = clamp(r0 + delta + warm);
+      data[idx + 1] = clamp(g0 + delta);
+      data[idx + 2] = clamp(b0 + delta - warm);
       data[idx + 3] = 255;
     }
   }
   ctx.putImageData(img, 0, 0);
 
-  // Layer 3: Seamless organic cotton/wood fibers
+  // Sparse organic bark/flax pulp flecks on vintage laid parchment
+  if (p.craft === 'laid' && p.fleckColor) {
+    ctx.fillStyle = p.fleckColor;
+    for (let i = 0; i < 22; i++) {
+      const x = rand() * S, y = rand() * S;
+      const rx = 0.6 + rand() * 0.9, ry = 0.45 + rand() * 0.65;
+      const rot = rand() * Math.PI;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(rot);
+      ctx.beginPath();
+      ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  // Seamless organic paper fibers (craft-specific length & orientation)
   ctx.lineCap = 'round';
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < p.fibers; i++) {
     const x = rand() * S, y = rand() * S;
-    const len = 6 + rand() * 16;
-    const angle = rand() * Math.PI * 2;
-    const bend = (rand() - 0.5) * 6;
+    const isBamboo = p.craft === 'bamboo';
+    const len = isBamboo ? (12 + rand() * 18) : (6 + rand() * 16);
+    const angle = isBamboo ? ((rand() - 0.5) * 0.52) : (rand() * Math.PI * 2);
+    const bend = (rand() - 0.5) * (isBamboo ? 4 : 6);
     const x2 = x + Math.cos(angle) * len;
     const y2 = y + Math.sin(angle) * len;
     const cx = (x + x2) / 2 - Math.sin(angle) * bend;
     const cy = (y + y2) / 2 + Math.cos(angle) * bend;
     ctx.strokeStyle = rand() > 0.62 ? p.fiberLight : p.fiberDark;
-    ctx.lineWidth = 0.65 + rand() * 0.55;
+    ctx.lineWidth = isBamboo ? (0.55 + rand() * 0.45) : (0.65 + rand() * 0.55);
     for (const ox of [-S, 0, S]) {
       for (const oy of [-S, 0, S]) {
         if (Math.max(x + ox, x2 + ox) < -4 || Math.min(x + ox, x2 + ox) > S + 4 ||
@@ -340,16 +452,17 @@ function getPaperTile(key) {
 
 async function makeImage(canvas, lines, paperKey, fontKey, pageIndex, totalPages) {
   const p = papers[paperKey], f = fonts[fontKey];
+  const size = f.size;
   const ctx = canvas.getContext('2d');
   const tile = getPaperTile(paperKey);
   const pattern = ctx.createPattern(tile, 'repeat');
   const available = width - 2 * layout.margin;
 
-  // Base paper layers 1-3
+  // Base physical paper texture
   ctx.fillStyle = pattern;
   ctx.fillRect(0, 0, width, height);
 
-  // Layer 4: Ambient directional daylight, soft page vignette & subtle left spine depth
+  // Ambient directional daylight, soft page vignette & subtle left spine depth
   const lightGrad = ctx.createLinearGradient(0, 0, width, height);
   lightGrad.addColorStop(0, p.isDark ? 'rgba(255,248,236,0.024)' : 'rgba(255,254,250,0.22)');
   lightGrad.addColorStop(0.55, 'rgba(0,0,0,0)');
@@ -371,7 +484,7 @@ async function makeImage(canvas, lines, paperKey, fontKey, pageIndex, totalPages
 
   // Typography pass
   const [ir, ig, ib] = p.ink;
-  const bodyFont = face(f, layout.size);
+  const bodyFont = face(f, size);
   ctx.textBaseline = 'alphabetic';
   ctx.textAlign = 'left';
 
@@ -383,8 +496,8 @@ async function makeImage(canvas, lines, paperKey, fontKey, pageIndex, totalPages
         ctx.globalAlpha = 0.36;
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.moveTo(width - layout.margin - 52, line.y - layout.size * 1.1);
-        ctx.lineTo(width - layout.margin, line.y - layout.size * 1.1);
+        ctx.moveTo(width - layout.margin - 52, line.y - size * 1.1);
+        ctx.lineTo(width - layout.margin, line.y - size * 1.1);
         ctx.stroke();
         ctx.restore();
       }
@@ -406,11 +519,11 @@ async function makeImage(canvas, lines, paperKey, fontKey, pageIndex, totalPages
 
     if (!line.last && gaps > 0) {
       const lastChar = items[items.length - 1].ch;
-      const opticalEnd = trailingSoft.test(lastChar) ? layout.size * 0.14 : 0;
+      const opticalEnd = trailingSoft.test(lastChar) ? size * 0.14 : 0;
       const room = available - line.inset;
       const slack = room - (line.total - opticalEnd);
-      if (slack > -layout.size * 0.25 && slack < layout.size * 2.2) {
-        extraPerGap = Math.min(layout.size * 0.3, slack / gaps);
+      if (slack > -size * 0.25 && slack < size * 2.2) {
+        extraPerGap = Math.min(size * 0.3, slack / gaps);
       }
     }
 
@@ -435,7 +548,7 @@ async function makeImage(canvas, lines, paperKey, fontKey, pageIndex, totalPages
     ctx.restore();
   }
 
-  // Layer 5: Ink-into-paper fiber absorption pass
+  // Ink-into-paper fiber absorption pass
   ctx.save();
   ctx.globalAlpha = p.absorb;
   ctx.fillStyle = pattern;
@@ -493,7 +606,7 @@ async function render() {
     pages = paginate(text, author, p, f);
     canvas.width = width;
     canvas.height = height;
-    archiveName = p.label;
+    archiveName = p.label + '-' + f.label;
 
     for (let i = 0; i < pages.length; i++) {
       if (token !== generation) return;

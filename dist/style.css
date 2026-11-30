@@ -8,6 +8,21 @@
   src: url(PaperSong.woff2) format("woff2");
   font-display: swap;
 }
+@font-face {
+  font-family: PaperFang;
+  src: url(PaperFang.woff2) format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: PaperMing;
+  src: url(PaperMing.woff2) format("woff2");
+  font-display: swap;
+}
+@font-face {
+  font-family: PaperHei;
+  src: url(PaperHei.woff2) format("woff2");
+  font-display: swap;
+}
 
 :root {
   color-scheme: light;
@@ -27,11 +42,11 @@
 
 body[data-paper="parchment"] {
   --bg: #ddd3c0;
-  --ink: #352d24;
+  --ink: #362c22;
   --line: #cabda7;
   --primary: #453a2e;
   --primary-ink: #fbf6ec;
-  --card: #ece3d2;
+  --card: #ece2ce;
   --muted: #756857;
   --accent: #8f4a32;
   --pill-bg: #d1c4ad;
@@ -40,13 +55,28 @@ body[data-paper="parchment"] {
   --sheet-shadow: 0 1px 2px rgba(50, 38, 20, 0.1), 0 12px 30px -12px rgba(50, 38, 20, 0.32);
 }
 
+body[data-paper="cotton"] {
+  --bg: #e0ded8;
+  --ink: #282725;
+  --line: #ccc9c1;
+  --primary: #353431;
+  --primary-ink: #faf9f6;
+  --card: #efece6;
+  --muted: #6c6963;
+  --accent: #7a5c47;
+  --pill-bg: #d3d0c9;
+  --pill-active: #f7f5f1;
+  --pill-active-ink: #242321;
+  --sheet-shadow: 0 1px 2px rgba(30, 28, 24, 0.08), 0 12px 28px -12px rgba(30, 28, 24, 0.25);
+}
+
 body[data-paper="celadon"] {
   --bg: #d6dfd6;
-  --ink: #26302a;
+  --ink: #243029;
   --line: #c0ccc1;
   --primary: #2e3b33;
   --primary-ink: #f6faf7;
-  --card: #e6ece6;
+  --card: #e5ece5;
   --muted: #617066;
   --accent: #4c735b;
   --pill-bg: #c8d3c9;
@@ -62,7 +92,7 @@ body[data-paper="night"] {
   --line: #32312d;
   --primary: #d3cdc1;
   --primary-ink: #1e1d1a;
-  --card: #1c1b19;
+  --card: #1b1a18;
   --muted: #989184;
   --accent: #bd8065;
   --pill-bg: #252421;
@@ -111,7 +141,7 @@ button:focus-visible, a:focus-visible {
 }
 
 header {
-  height: 58px;
+  height: 54px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -123,7 +153,7 @@ h1 {
   display: flex;
   align-items: center;
   gap: 9px;
-  font: 600 22px/1 PaperSong, "Songti SC", serif;
+  font: 600 21px/1 PaperSong, "Songti SC", serif;
   letter-spacing: 0.08em;
 }
 
@@ -131,13 +161,13 @@ h1 {
   display: grid;
   place-items: center;
   width: 22px;
-  height: 26px;
+  height: 25px;
   background: var(--accent);
   color: #fff6e0;
   border-radius: 3px 2px 4px 2px;
   outline: 1px solid rgba(255, 255, 255, 0.34);
   outline-offset: -3px;
-  font: 18px/1 PaperKai, serif;
+  font: 17px/1 PaperKai, serif;
   letter-spacing: 0;
 }
 
@@ -198,30 +228,28 @@ svg {
   display: none !important;
 }
 
-/* Style Controls Row: 4 Paper Swatches + Font Toggle */
+/* Style Controls Dock: 5 Papers + 5 Fonts */
 .controls {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
+  flex-direction: column;
   gap: 10px;
   padding: 12px 2px 10px;
 }
 
 .papers {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
 }
 
 .papers button {
-  min-width: 44px;
   min-height: 46px;
-  padding: 2px 4px;
+  padding: 2px 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   color: var(--muted);
   border-radius: 10px;
   transition: color 0.2s ease, transform 0.15s ease;
@@ -230,7 +258,7 @@ svg {
 .papers button span {
   font-size: 11px;
   line-height: 1;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
 }
 
 .papers button[aria-pressed="true"] {
@@ -251,26 +279,36 @@ svg {
 .papers button[aria-pressed="true"] .swatch {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--bg), 0 0 0 3.5px var(--accent);
-  transform: scale(1.04);
+  transform: scale(1.05);
 }
 
 .swatch.ivory { background: #f5f1e8; }
-.swatch.parchment { background: #ece3d2; }
-.swatch.celadon { background: #e6ece6; }
-.swatch.night { background: #1c1b19; border-color: rgba(255, 255, 255, 0.24); }
+.swatch.parchment {
+  background: repeating-linear-gradient(
+    to bottom,
+    #ece2ce 0px,
+    #ece2ce 3px,
+    #e5d9c2 3px,
+    #e5d9c2 4px
+  );
+}
+.swatch.cotton {
+  background: radial-gradient(circle at 32% 30%, #f7f5f0, #e6e2da);
+}
+.swatch.celadon { background: #e5ece5; }
+.swatch.night { background: #1b1a18; border-color: rgba(255, 255, 255, 0.24); }
 
 .fonts {
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
   padding: 3px;
   background: var(--pill-bg);
   border-radius: 22px;
-  flex-shrink: 0;
   transition: background-color 0.25s ease;
 }
 
 .fonts button {
-  min-height: 38px;
-  padding: 0 13px;
+  min-height: 36px;
   border-radius: 19px;
   font-size: 13px;
   letter-spacing: 0.05em;
@@ -278,13 +316,11 @@ svg {
   transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
-#font-kai {
-  font-family: PaperKai, "Kaiti SC", serif;
-}
-
-#font-song {
-  font-family: PaperSong, "Songti SC", serif;
-}
+#font-kai { font-family: PaperKai, "Kaiti SC", serif; }
+#font-song { font-family: PaperSong, "Songti SC", serif; }
+#font-fang { font-family: PaperFang, "STFangsong", "FangSong", serif; }
+#font-ming { font-family: PaperMing, "Songti SC", serif; }
+#font-hei { font-family: PaperHei, -apple-system, "PingFang SC", sans-serif; }
 
 .fonts button[aria-pressed="true"] {
   background: var(--pill-active);
@@ -461,14 +497,8 @@ textarea:focus, input:focus {
   .reader {
     padding-inline: 10px;
   }
-  .papers {
-    gap: 2px;
-  }
-  .papers button {
-    min-width: 40px;
-  }
   .fonts button {
-    padding: 0 10px;
+    font-size: 12px;
   }
   .primary {
     padding-inline: 14px;
