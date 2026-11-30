@@ -14,14 +14,14 @@ const papers = {
     isDark: false,
     leading: 76,
     gap: 20,
-    mottle: 3.4,
-    grain: 5.2,
-    fibers: 38,
-    fiberDark: 'rgba(116,98,74,0.036)',
-    fiberLight: 'rgba(255,253,248,0.055)',
-    vignette: 'rgba(92,78,56,0.036)',
-    spine: 'rgba(84,70,50,0.032)',
-    absorb: 0.06
+    mottle: 2.0,
+    grain: 4.6,
+    fibers: 36,
+    fiberDark: 'rgba(116,98,74,0.034)',
+    fiberLight: 'rgba(255,253,248,0.052)',
+    vignette: 'rgba(92,78,56,0.034)',
+    spine: 'rgba(84,70,50,0.03)',
+    absorb: 0.056
   },
   parchment: {
     label: '旧笺',
@@ -33,15 +33,15 @@ const papers = {
     isDark: false,
     leading: 76,
     gap: 20,
-    mottle: 4.8,
-    grain: 6.4,
-    fibers: 52,
-    fiberDark: 'rgba(112,84,52,0.048)',
-    fiberLight: 'rgba(255,250,238,0.06)',
-    fleckColor: 'rgba(104,76,44,0.11)',
-    vignette: 'rgba(96,74,46,0.052)',
-    spine: 'rgba(88,66,40,0.042)',
-    absorb: 0.07
+    mottle: 2.6,
+    grain: 5.4,
+    fibers: 48,
+    fiberDark: 'rgba(112,84,52,0.044)',
+    fiberLight: 'rgba(255,250,238,0.056)',
+    fleckColor: 'rgba(104,76,44,0.095)',
+    vignette: 'rgba(96,74,46,0.046)',
+    spine: 'rgba(88,66,40,0.038)',
+    absorb: 0.064
   },
   cotton: {
     label: '棉麻',
@@ -53,15 +53,15 @@ const papers = {
     isDark: false,
     leading: 76,
     gap: 20,
-    mottle: 3.8,
-    grain: 5.0,
-    emboss: 3.8,
-    fibers: 58,
-    fiberDark: 'rgba(96,90,80,0.042)',
-    fiberLight: 'rgba(255,255,252,0.075)',
-    vignette: 'rgba(68,64,56,0.042)',
-    spine: 'rgba(62,58,50,0.036)',
-    absorb: 0.066
+    mottle: 2.4,
+    grain: 4.6,
+    emboss: 3.2,
+    fibers: 54,
+    fiberDark: 'rgba(96,90,80,0.038)',
+    fiberLight: 'rgba(255,255,252,0.07)',
+    vignette: 'rgba(68,64,56,0.038)',
+    spine: 'rgba(62,58,50,0.034)',
+    absorb: 0.06
   },
   celadon: {
     label: '竹青',
@@ -73,14 +73,14 @@ const papers = {
     isDark: false,
     leading: 76,
     gap: 20,
-    mottle: 3.3,
-    grain: 4.8,
-    fibers: 64,
-    fiberDark: 'rgba(64,90,72,0.038)',
-    fiberLight: 'rgba(248,255,250,0.055)',
-    vignette: 'rgba(54,76,62,0.036)',
-    spine: 'rgba(50,72,58,0.032)',
-    absorb: 0.058
+    mottle: 2.0,
+    grain: 4.4,
+    fibers: 60,
+    fiberDark: 'rgba(64,90,72,0.036)',
+    fiberLight: 'rgba(248,255,250,0.052)',
+    vignette: 'rgba(54,76,62,0.034)',
+    spine: 'rgba(50,72,58,0.03)',
+    absorb: 0.055
   },
   night: {
     label: '松烟',
@@ -92,9 +92,9 @@ const papers = {
     isDark: true,
     leading: 80,
     gap: 22,
-    mottle: 2.0,
-    grain: 3.6,
-    fibers: 26,
+    mottle: 1.4,
+    grain: 3.2,
+    fibers: 24,
     fiberDark: 'rgba(0,0,0,0.085)',
     fiberLight: 'rgba(255,248,236,0.025)',
     vignette: 'rgba(0,0,0,0.14)',
@@ -420,7 +420,7 @@ function getPaperTile(key) {
 
   for (let y = 0; y < S; y++) {
     // Subtle laid-paper horizontal wire modulation for vintage parchment (16px pitch)
-    const laidWave = p.craft === 'laid' ? Math.sin((y / 16) * Math.PI * 2) * 1.45 : 0;
+    const laidWave = p.craft === 'laid' ? Math.sin((y / 16) * Math.PI * 2) * 1.15 : 0;
     for (let x = 0; x < S; x++) {
       const idx = (y * S + x) * 4;
       const mottle = mottleNoise(x, y, S) * p.mottle;
@@ -675,9 +675,14 @@ async function render() {
   $('save').querySelector('span').textContent = '保存到相册';
   document.body.dataset.paper = state.paper;
   document.querySelector('meta[name=theme-color]').content = p.themeColor;
+  const genreNames = { prose: '散文', verse: '诗歌', dialogue: '对话' };
+  const detected = detectGenre(text.replace(/\r\n|[\r\u2028\u2029]/gu, '\n').split('\n').filter(s => s.trim()));
+  const activeGenre = state.genre === 'auto' ? detected : state.genre;
+  $('genreLabel').textContent = genreNames[activeGenre] || '散文';
+  $('autoGenreHint').textContent = genreNames[detected] || '';
   for (const k of Object.keys(papers)) $('paper-' + k).setAttribute('aria-pressed', String(k === state.paper));
   for (const k of Object.keys(fonts)) $('font-' + k).setAttribute('aria-pressed', String(k === state.font));
-  for (const button of genreButtons) button.setAttribute('aria-pressed', String(button.dataset.genre === state.genre));
+  for (const button of genreButtons) button.setAttribute('aria-checked', String(button.dataset.genre === state.genre));
   try {
     let fontFailed = false;
     try { await document.fonts.load(face(f), '书页'); } catch { fontFailed = true; }
@@ -694,6 +699,15 @@ async function render() {
     }
   }
 }
+function setGenreMenu(open) {
+  $('genreMenu').hidden = !open;
+  $('genreToggle').setAttribute('aria-expanded', String(open));
+}
+$('genreToggle').onclick = () => setGenreMenu($('genreMenu').hidden);
+document.addEventListener('pointerdown', e => {
+  if ($('genreMenu').hidden) return;
+  if (!$('genreMenu').contains(e.target) && !$('genreToggle').contains(e.target)) setGenreMenu(false);
+});
 function selectStyle(property, key) {
   if (state[property] === key) return;
   state[property] = key;
@@ -704,7 +718,7 @@ function selectStyle(property, key) {
 for (const key of Object.keys(papers)) $('paper-' + key).onclick = () => selectStyle('paper', key);
 for (const key of Object.keys(fonts)) $('font-' + key).onclick = () => selectStyle('font', key);
 const genreButtons = document.querySelectorAll('button[data-genre]');
-for (const button of genreButtons) button.onclick = () => selectStyle('genre', button.dataset.genre);
+for (const button of genreButtons) button.onclick = () => { setGenreMenu(false); selectStyle('genre', button.dataset.genre); };
 
 $('prev').onclick = () => display(current - 1);
 $('next').onclick = () => display(current + 1);
@@ -720,12 +734,14 @@ $('sheet').addEventListener('touchend', e => {
 }, { passive: true });
 
 document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !$('genreMenu').hidden) { setGenreMenu(false); return; }
   if (document.querySelector('dialog[open]')) return;
   if (e.key === 'ArrowRight') display(current + 1);
   if (e.key === 'ArrowLeft') display(current - 1);
 });
 
 function edit() {
+  setGenreMenu(false);
   $('bodyText').value = state.text;
   $('author').value = state.author;
   $('bodyText').setCustomValidity('');
@@ -771,6 +787,7 @@ function updateOriginal() {
 $('backPage').onclick = () => display(current - 1);
 $('forwardPage').onclick = () => display(current + 1);
 $('save').onclick = () => {
+  setGenreMenu(false);
   if (!currentFile) return;
   $('saver').showModal();
   updateOriginal();

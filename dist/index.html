@@ -11,7 +11,21 @@
 <main class="reader">
   <header>
     <h1><span class="seal" aria-hidden="true">页</span>长文卡片</h1>
-    <button id="edit" class="edit"><svg viewBox="0 0 24 24"><path d="m14 5 5 5M4 20l4.5-1L20 7.5a2.1 2.1 0 0 0-3.5-3L5 16z"/></svg><span>贴入文字</span></button>
+    <div class="headerActions">
+      <div class="genreWrap">
+        <button id="genreToggle" class="genreBtn" aria-expanded="false" aria-haspopup="menu" aria-controls="genreMenu" aria-label="切换排版文体">
+          <span id="genreLabel">散文</span><svg class="caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg>
+        </button>
+        <div id="genreMenu" class="genreMenu" role="menu" aria-label="排版文体" hidden>
+          <button role="menuitemradio" data-genre="auto" aria-checked="true"><span>自动</span><em id="autoGenreHint"></em></button>
+          <button role="menuitemradio" data-genre="prose" aria-checked="false"><span>散文</span></button>
+          <button role="menuitemradio" data-genre="verse" aria-checked="false"><span>诗歌</span></button>
+          <button role="menuitemradio" data-genre="dialogue" aria-checked="false"><span>对话</span></button>
+        </div>
+      </div>
+      <span class="headerSep" aria-hidden="true"></span>
+      <button id="edit" class="edit"><svg viewBox="0 0 24 24"><path d="m14 5 5 5M4 20l4.5-1L20 7.5a2.1 2.1 0 0 0-3.5-3L5 16z"/></svg><span>贴入文字</span></button>
+    </div>
   </header>
   <section aria-label="书页预览">
     <div class="sheet" id="sheet" aria-busy="true"><img id="pageImage" alt="书页预览" hidden><p id="loading" role="status">正在排版…</p></div>
@@ -30,12 +44,6 @@
       <button id="font-fang" data-font="fang" aria-pressed="false">仿宋</button>
       <button id="font-ming" data-font="ming" aria-pressed="false">明朝</button>
       <button id="font-hei" data-font="hei" aria-pressed="false">晰黑</button>
-    </div>
-    <div class="segments genres" role="group" aria-label="排版选择">
-      <button data-genre="auto" aria-pressed="true">自动</button>
-      <button data-genre="prose" aria-pressed="false">散文</button>
-      <button data-genre="verse" aria-pressed="false">诗歌</button>
-      <button data-genre="dialogue" aria-pressed="false">对话</button>
     </div>
   </section>
   <footer>
