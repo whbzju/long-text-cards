@@ -38,19 +38,23 @@
       <span id="counter" aria-live="polite">…</span>
       <button id="next" class="turn" aria-label="下一页" disabled><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
     </nav>
-    <button class="primary" id="save" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>保存图片</span></button>
+    <button class="primary" id="save" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>保存到相册</span></button>
   </footer>
   <p id="status" class="status" aria-live="polite"></p>
 </main>
 <dialog id="editor"><form id="editorForm">
   <div class="dialogTitle"><h2>贴入文字</h2><button type="button" class="close" aria-label="关闭编辑">×</button></div>
   <textarea id="bodyText" aria-label="正文" placeholder="在这里粘贴正文，换行即可分段。" required></textarea>
+  <label class="authorLine" for="genre">排版<select id="genre">
+    <option value="auto">自动</option><option value="prose">散文</option><option value="verse">诗歌</option><option value="dialogue">对话</option>
+  </select></label>
   <label class="authorLine" for="author">署名<input id="author" placeholder="选填" maxlength="48"></label>
   <button class="primary wide" id="preview">预览书页</button>
 </form></dialog>
-<dialog id="saver"><div class="dialogTitle"><h2>保存图片</h2><button type="button" class="close" aria-label="关闭保存">×</button></div>
-  <p id="saveHint">长按下方原图，选择保存图片；也可以下载当前页。</p>
-  <img id="original" alt="可长按保存的原图"><div class="saveNav"><button id="backPage" class="textButton">上一页</button><span id="saveCount"></span><button id="forwardPage" class="textButton">下一页</button></div>
-  <a class="primary wide" id="download" download>下载当前页</a>
+<dialog id="saver"><div class="dialogTitle"><h2>保存到相册</h2><button type="button" class="close" aria-label="关闭保存">×</button></div>
+  <p id="saveHint">长按原图，选择「存储到照片」或「保存图片」。</p>
+  <img id="original" alt="可长按保存的原图"><div class="saveNav"><button id="backPage" class="textButton">上一页</button><span id="saveCount" aria-live="polite"></span><button id="forwardPage" class="textButton">下一页</button></div>
+  <button class="primary wide" id="confirmSaved">我已保存此页</button>
+  <a class="downloadLink" id="download" download>下载 PNG</a>
 </dialog>
 </body></html>
