@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#efede8"><title>长文卡片</title>
+<meta name="description" content="贴入文字，排成白纸或夜读书页，在手机上预览、保存。">
+<link rel="preload" href="PaperKai.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css"><script src="app.js" defer></script>
+</head>
+<body>
+<main class="reader">
+  <header>
+    <h1><span class="seal" aria-hidden="true">页</span>长文卡片</h1>
+    <button id="edit" class="edit"><svg viewBox="0 0 24 24"><path d="m14 5 5 5M4 20l4.5-1L20 7.5a2.1 2.1 0 0 0-3.5-3L5 16z"/></svg><span>贴入文字</span></button>
+  </header>
+  <section aria-label="书页预览">
+    <div class="sheet" id="sheet" aria-busy="true"><img id="pageImage" alt="书页预览" hidden><p id="loading" role="status">正在排版…</p></div>
+    <nav aria-label="翻页">
+      <button id="prev" class="turn" aria-label="上一页" disabled><svg viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></svg></button>
+      <span id="counter" aria-live="polite">…</span>
+      <button id="next" class="turn" aria-label="下一页" disabled><svg viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></svg></button>
+    </nav>
+  </section>
+  <footer>
+    <div class="themes" role="group" aria-label="书页样式">
+      <button id="light" aria-pressed="true"><i class="swatch light"></i>白纸</button>
+      <button id="dark" aria-pressed="false"><i class="swatch dark"></i>夜读</button>
+    </div>
+    <button class="primary" id="save" disabled><svg viewBox="0 0 24 24"><path d="M12 3v12m-4-4 4 4 4-4M5 16v4h14v-4"/></svg><span>保存图片</span></button>
+  </footer>
+  <p id="status" class="status" aria-live="polite"></p>
+</main>
+<dialog id="editor"><form id="editorForm">
+  <div class="dialogTitle"><h2>贴入文字</h2><button type="button" class="close" aria-label="关闭编辑">×</button></div>
+  <textarea id="bodyText" aria-label="正文" placeholder="在这里粘贴正文，换行即可分段。" required></textarea>
+  <label class="authorLine" for="author">署名<input id="author" placeholder="选填" maxlength="48"></label>
+  <button class="primary wide" id="preview">预览书页</button>
+</form></dialog>
+<dialog id="saver"><div class="dialogTitle"><h2>保存图片</h2><button class="close" aria-label="关闭保存">×</button></div>
+  <p id="saveHint">长按下方原图，选择保存图片；也可以下载当前页。</p>
+  <img id="original" alt="可长按保存的原图"><div class="saveNav"><button id="backPage" class="textButton">上一页</button><span id="saveCount"></span><button id="forwardPage" class="textButton">下一页</button></div>
+  <a class="primary wide" id="download" download>下载当前页</a>
+</dialog>
+</body></html>
