@@ -159,7 +159,7 @@ const sample = `从旧书店出来，雨已经停了。巷口修伞的人还没�
 到家我把书搁上窗台，去厨房烧水。水还没开，楼下传来几声自行车铃。我推开窗看了一眼，一个穿蓝色雨衣的小孩正学着骑车，他的父亲跟在后面，手早就松开了。
 后来那本书在窗边放了好些日子。每次经过，我总想起那个铅笔写的字，和那天下午桥上的风。`;
 
-let state = { text: '', author: '', paper: 'ivory', font: 'kai', genre: 'auto', savedKey: '', albumPages: [] };
+let state = { text: '', author: '', paper: 'ivory', font: 'kai', genre: 'auto', savedKey: '' };
 try {
   const draft = JSON.parse(localStorage.getItem('zhijian-draft') || '{}');
   for (const key of ['text', 'author']) if (typeof draft[key] === 'string') state[key] = draft[key];
@@ -168,7 +168,6 @@ try {
   if (Object.hasOwn(fonts, draft.font)) state.font = draft.font;
   if (['prose', 'verse', 'dialogue'].includes(draft.genre)) state.genre = draft.genre;
   if (typeof draft.savedKey === 'string') state.savedKey = draft.savedKey;
-  if (Array.isArray(draft.albumPages)) state.albumPages = [...new Set(draft.albumPages.filter(i => Number.isSafeInteger(i) && i >= 0))];
 } catch {}
 function persist() { try { localStorage.setItem('zhijian-draft', JSON.stringify(state)); } catch {} }
 
@@ -668,7 +667,7 @@ function pageFileName(index) {
 }
 
 function saveButtonLabel() {
-  if (isAppleMobile && !isWeChat) return state.albumPages.includes(current) ? '已确认保存此页' : '保存到相册';
+  if (isAppleMobile && !isWeChat) return '保存到相册';
   if (state.savedKey && state.savedKey === currentRenderKey()) return isMobile ? '已发起下载' : '已保存';
   return pages.length > 1 ? '保存 ' + pages.length + ' 张' : '保存图片';
 }
@@ -773,7 +772,6 @@ document.addEventListener('pointerdown', e => {
 });
 function selectStyle(property, key) {
   if (state[property] === key || saving) return;
-  state.albumPages = [];
   state[property] = key;
   persist();
   render();
@@ -820,7 +818,6 @@ $('editorForm').onsubmit = e => {
     $('bodyText').reportValidity();
     return;
   }
-  if (state.text !== $('bodyText').value || state.author !== $('author').value.trim()) state.albumPages = [];
   state.text = $('bodyText').value;
   state.author = $('author').value.trim();
   persist();
@@ -922,60 +919,6 @@ function triggerDownload(blob, name) {
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
 
-let photoPage = 0;
-let photoRequest = 0;
-function openAlbumPage(index) {
-  const ticket = ++photoRequest;
-  photoPage = index;
-  const dialog = $('photoDialog'), img = $('photoOriginal'), confirm = $('photoConfirm');
-  if (!dialog.open) dialog.showModal();
-  img.hidden = true;
-  confirm.disabled = true;
-  const alreadyConfirmed = state.albumPages.includes(index);
-  confirm.textContent = alreadyConfirmed ? '完成' : '我已保存此页';
-  $('photoProgress').textContent = '正在准备原图…';
-  const currentRequest = () => ticket === photoRequest && dialog.open;
-  const failed = () => {
-    if (currentRequest()) $('photoProgress').textContent = '原图加载失败，请关闭后重试。';
-  };
-  buildPageFile(index).then(file => {
-    if (!currentRequest()) return;
-    const reader = new FileReader();
-    reader.onerror = failed;
-    reader.onload = () => {
-      if (!currentRequest()) return;
-      img.onload = () => {
-        if (!currentRequest()) return;
-        img.hidden = false;
-        confirm.disabled = false;
-        $('photoProgress').textContent = '第 ' + (index + 1) + ' / ' + pages.length + ' 页'
-          + (alreadyConfirmed ? ' · 此页已确认保存' : '');
-      };
-      img.onerror = failed;
-      img.src = reader.result;
-    };
-    reader.readAsDataURL(file);
-  }).catch(failed);
-}
-$('photoDialog').addEventListener('close', () => {
-  photoRequest++;
-  const img = $('photoOriginal');
-  img.onload = img.onerror = null;
-  img.removeAttribute('src');
-  $('save').querySelector('span').textContent = saveButtonLabel();
-});
-$('photoConfirm').onclick = () => {
-  if (!state.albumPages.includes(photoPage)) {
-    state.albumPages.push(photoPage);
-    persist();
-    $('status').textContent = '已确认保存 ' + state.albumPages.length + ' / ' + pages.length + ' 页';
-    const next = pages.findIndex((_, i) => i > photoPage && !state.albumPages.includes(i));
-    const pending = next >= 0 ? next : pages.findIndex((_, i) => !state.albumPages.includes(i));
-    if (pending >= 0) { openAlbumPage(pending); return; }
-  }
-  $('photoDialog').close();
-};
-
 $('save').onclick = async () => {
   setGenreMenu(false);
   if (!pages.length || saving) return;
@@ -986,7 +929,16 @@ $('save').onclick = async () => {
   }
 
   if (isAppleMobile) {
-    openAlbumPage(current);
+    const file = imageCache.get(current);
+    if (file && navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file] });
+        return;
+      } catch (err) {
+        if (err.name === 'AbortError') return;
+      }
+    }
+    $('status').textContent = '长按书页图片，选择存入照片。';
     return;
   }
   const key = currentRenderKey();

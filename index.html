@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#e7e2d7"><title>长文卡片</title>
 <meta name="description" content="贴入文字，排成素宣、旧笺、棉麻、竹青或松烟质感书页，配五款精选阅读字体，在手机上预览、保存。">
 <link rel="preload" href="PaperKai.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=photo-save"><script src="app.js?v=photo-save" defer></script>
+<link rel="stylesheet" href="style.css?v=ios-native-photo"><script src="app.js?v=ios-native-photo" defer></script>
 </head>
 <body data-paper="ivory">
 <main class="reader">
@@ -62,11 +62,4 @@
   <label class="authorLine" for="author">署名<input id="author" placeholder="选填" maxlength="48"></label>
   <button class="primary wide" id="preview">预览书页</button>
 </form></dialog>
-<dialog id="photoDialog" aria-labelledby="photoTitle">
-  <div class="dialogTitle"><h2 id="photoTitle">保存到相册</h2><button type="button" class="close" aria-label="关闭">×</button></div>
-  <p>长按下方原图，选择「存储到照片」或「存储图像」。</p>
-  <img id="photoOriginal" alt="长按保存当前书页原图" hidden>
-  <p id="photoProgress" role="status"></p>
-  <button id="photoConfirm" type="button" class="primary wide" disabled>我已保存此页</button>
-</dialog>
 </body></html>
