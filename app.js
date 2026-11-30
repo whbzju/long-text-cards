@@ -1,7 +1,7 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const width = 1080, height = 1530;
-const layout = { margin: 120, top: 148, bottom: 166, folioY: 1456 };
+const layout = { margin: 164, top: 148, bottom: 166, folioY: 1456 };
 
 const papers = {
   ivory: {
@@ -167,9 +167,9 @@ try {
   else if (draft.theme === 'dark') { state.paper = 'night'; state.font = 'song'; }
   if (Object.hasOwn(fonts, draft.font)) state.font = draft.font;
   if (['prose', 'verse', 'dialogue'].includes(draft.genre)) state.genre = draft.genre;
-  if (Array.isArray(draft.saved)) state.saved = [...new Set(draft.saved.filter(i => Number.isSafeInteger(i) && i >= 0))];
+  if (draft.pageMargin === layout.margin && Array.isArray(draft.saved)) state.saved = [...new Set(draft.saved.filter(i => Number.isSafeInteger(i) && i >= 0))];
 } catch {}
-function persist() { try { localStorage.setItem('zhijian-draft', JSON.stringify(state)); } catch {} }
+function persist() { try { localStorage.setItem('zhijian-draft', JSON.stringify({ ...state, pageMargin: layout.margin })); } catch {} }
 
 const glyphs = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh', { granularity: 'grapheme' }) : null;
 const split = text => glyphs ? Array.from(glyphs.segment(text), item => item.segment) : Array.from(text);
