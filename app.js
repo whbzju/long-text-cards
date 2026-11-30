@@ -1,205 +1,611 @@
 'use strict';
 const $ = id => document.getElementById(id);
 const width = 1080, height = 1530;
-const themes = {
-  light: { font: 'PaperKai', size: 45, leading: 72, gap: 35, margin: 108, top: 118, bottom: 124, paper: [252,251,248], ink: '#2b2925' },
-  dark: { font: 'PaperSong', size: 46, leading: 77, gap: 12, margin: 113, top: 122, bottom: 122, paper: [34,34,33], ink: '#e8e5dd' }
+const layout = { size: 42, margin: 120, top: 148, bottom: 166, folioY: 1456 };
+
+const papers = {
+  ivory: {
+    label: '素宣',
+    themeColor: '#e7e2d7',
+    paper: [245, 241, 232],
+    ink: [45, 41, 38],
+    muted: '#8a8276',
+    isDark: false,
+    leading: 76,
+    gap: 20,
+    mottle: 3.6,
+    grain: 5.5,
+    fiberDark: 'rgba(116,98,74,0.038)',
+    fiberLight: 'rgba(255,253,248,0.055)',
+    vignette: 'rgba(92,78,56,0.036)',
+    spine: 'rgba(84,70,50,0.032)',
+    absorb: 0.062
+  },
+  parchment: {
+    label: '旧笺',
+    themeColor: '#ddd3c0',
+    paper: [236, 227, 210],
+    ink: [53, 45, 36],
+    muted: '#8b7d6b',
+    isDark: false,
+    leading: 76,
+    gap: 20,
+    mottle: 4.5,
+    grain: 6.6,
+    fiberDark: 'rgba(112,86,56,0.048)',
+    fiberLight: 'rgba(255,250,238,0.06)',
+    vignette: 'rgba(96,74,46,0.048)',
+    spine: 'rgba(88,66,40,0.04)',
+    absorb: 0.068
+  },
+  celadon: {
+    label: '竹青',
+    themeColor: '#d6dfd6',
+    paper: [230, 236, 230],
+    ink: [38, 48, 42],
+    muted: '#748379',
+    isDark: false,
+    leading: 76,
+    gap: 20,
+    mottle: 3.4,
+    grain: 5.2,
+    fiberDark: 'rgba(66,90,74,0.036)',
+    fiberLight: 'rgba(248,255,250,0.05)',
+    vignette: 'rgba(54,76,62,0.034)',
+    spine: 'rgba(50,72,58,0.03)',
+    absorb: 0.058
+  },
+  night: {
+    label: '松烟',
+    themeColor: '#141413',
+    paper: [28, 27, 25],
+    ink: [203, 196, 184],
+    muted: '#7b756a',
+    isDark: true,
+    leading: 80,
+    gap: 22,
+    mottle: 2.2,
+    grain: 3.8,
+    fiberDark: 'rgba(0,0,0,0.08)',
+    fiberLight: 'rgba(255,248,236,0.025)',
+    vignette: 'rgba(0,0,0,0.14)',
+    spine: 'rgba(0,0,0,0.18)',
+    absorb: 0.045
+  }
 };
+
+const fonts = {
+  kai: { family: 'PaperKai', fallback: '"Kaiti SC","STKaiti","Songti SC","Noto Serif CJK SC",serif', tracking: 1.6, nightTracking: 2.0 },
+  song: { family: 'PaperSong', fallback: '"Songti SC","STSong","Noto Serif CJK SC",serif', tracking: 2.0, nightTracking: 2.3 }
+};
+
 const sample = `从旧书店出来，雨已经停了。巷口修伞的人还没收摊，把一把把撑开的伞倒过来，搁在矮墙上晾。路过的人都放慢了脚步，好像那里种着一排说不出名字的花。
 我买的书很薄，夹在外套里，走起来碰到肋骨。等红灯的时候翻开，有人在一处页角写了一个小小的「是」。铅笔很轻，迎着天光才看得真切。
 那一页写的也寻常：夏天的夜里，母亲总要留半扇窗。我想，写下这个字的人，多半也有一扇记了很久的窗。
 绿灯亮了。我把书合上，跟着人群走过马路。回家的路上，晚风从桥那头慢慢吹过来，带着一点潮湿的、刚刚洗过的树叶气味。
 到家我把书搁上窗台，去厨房烧水。水还没开，楼下传来几声自行车铃。我推开窗看了一眼，一个穿蓝色雨衣的小孩正学着骑车，他的父亲跟在后面，手早就松开了。
 后来那本书在窗边放了好些日子。每次经过，我总想起那个铅笔写的字，和那天下午桥上的风。`;
-let state = { text: '', author: '', theme: 'light' };
+
+let state = { text: '', author: '', paper: 'ivory', font: 'kai' };
 try {
   const draft = JSON.parse(localStorage.getItem('zhijian-draft') || '{}');
-  for (const key of ['text','author']) if (typeof draft[key] === 'string') state[key] = draft[key];
-  if (draft.theme === 'dark') state.theme = 'dark';
+  for (const key of ['text', 'author']) if (typeof draft[key] === 'string') state[key] = draft[key];
+  if (draft.paper && papers[draft.paper]) state.paper = draft.paper;
+  else if (draft.theme === 'dark') { state.paper = 'night'; state.font = 'song'; }
+  if (draft.font && fonts[draft.font]) state.font = draft.font;
 } catch {}
 function persist() { try { localStorage.setItem('zhijian-draft', JSON.stringify(state)); } catch {} }
-const glyphs = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh', { granularity:'grapheme' }) : null;
+
+const glyphs = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter('zh', { granularity: 'grapheme' }) : null;
 const split = text => glyphs ? Array.from(glyphs.segment(text), item => item.segment) : Array.from(text);
+
 const opening = /[（《〈「『【〔“‘(\[]$/u;
 const closing = /^[，。、；：！？）》〉」』】〕”’％…,.!?;:%)\]]/u;
+const fullOpening = /^[（《〈「『【〔“‘]$/u;
+const fullClosing = /^[，。、；：！？）》〉」』】〕”’]$/u;
+const trailingSoft = /^[，。、；：！？]$/u;
+const isLatin = /^[A-Za-z0-9]$/;
+const isCJK = /[\u4e00-\u9fff]/;
+
 const measure = document.createElement('canvas').getContext('2d');
-const face = (t, size = t.size) => size + 'px ' + t.font + ', "Songti SC", "Noto Serif CJK SC", serif';
-function wrap(text, available, indent) {
+const widthCaches = new Map();
+const face = (f, size = layout.size) => size + 'px ' + f.family + ',' + f.fallback;
+
+function charWidth(ch, fontStr) {
+  let cache = widthCaches.get(fontStr);
+  if (!cache) {
+    cache = new Map();
+    widthCaches.set(fontStr, cache);
+  }
+  let w = cache.get(ch);
+  if (w === undefined) {
+    measure.font = fontStr;
+    w = measure.measureText(ch).width;
+    cache.set(ch, w);
+  }
+  return w;
+}
+
+function layoutGlyphs(chars, fontStr, size, tracking, optical = true) {
+  const items = [];
+  let total = 0;
+  for (let i = 0; i < chars.length; i++) {
+    const ch = chars[i];
+    const prev = i > 0 ? chars[i - 1] : '';
+    const next = i + 1 < chars.length ? chars[i + 1] : '';
+    const w = charWidth(ch, fontStr);
+    let leftShift = 0;
+    let advance = w + (i < chars.length - 1 ? tracking : 0);
+
+    if (optical) {
+      if (fullClosing.test(ch) && (fullClosing.test(next) || fullOpening.test(next))) {
+        advance -= size * 0.38;
+      }
+      if (fullOpening.test(ch) && i === 0) {
+        leftShift = -size * 0.24;
+        advance -= size * 0.24;
+      } else if (fullOpening.test(ch) && fullClosing.test(prev)) {
+        leftShift = -size * 0.14;
+        advance -= size * 0.14;
+      }
+      if (next && ((isCJK.test(ch) && isLatin.test(next)) || (isLatin.test(ch) && isCJK.test(next)))) {
+        advance += size * 0.22;
+      }
+    }
+
+    items.push({ ch, leftShift, advance });
+    total += advance;
+  }
+  return { items, total };
+}
+
+function wrap(text, available, indent, fontStr, size, tracking, optical = true) {
   const chars = split(text), lines = [];
   let start = 0;
   while (start < chars.length) {
-    const inset = start === 0 ? indent : 0, room = available - inset;
+    if (start > 0) while (start < chars.length && chars[start] === ' ') start++;
+    if (start >= chars.length) break;
+    const inset = start === 0 ? indent : 0;
+    const room = available - inset;
     let end = start;
-    let line = '';
-    while (end < chars.length && measure.measureText(line + chars[end]).width <= room) line += chars[end++];
+    while (end < chars.length) {
+      const candidate = chars.slice(start, end + 1);
+      const { total } = layoutGlyphs(candidate, fontStr, size, tracking, optical);
+      if (total > room && end > start) break;
+      end++;
+    }
     if (end === start) end++;
     if (end < chars.length) {
-      if (/^[A-Za-z0-9]$/.test(chars[end])) {
+      if (isLatin.test(chars[end])) {
         let word = end;
-        while (word > start && /^[A-Za-z0-9]$/.test(chars[word - 1])) word--;
+        while (word > start && isLatin.test(chars[word - 1])) word--;
         if (word > start) end = word;
       }
       while (end > start + 1 && (opening.test(chars[end - 1]) || closing.test(chars[end]))) end--;
     }
-    lines.push({ text: chars.slice(start,end).join(''), inset, last: end === chars.length });
+    let sliceEnd = end;
+    while (sliceEnd > start + 1 && chars[sliceEnd - 1] === ' ') sliceEnd--;
+    const slice = chars.slice(start, sliceEnd);
+    const { items, total } = layoutGlyphs(slice, fontStr, size, tracking, optical);
+    lines.push({
+      chars: slice,
+      items,
+      total,
+      text: slice.join(''),
+      inset,
+      last: end >= chars.length
+    });
     start = end;
   }
   return lines;
 }
-function paginate(text, author, t) {
-  measure.font = face(t);
-  const paragraphs = text.trim().split(/\r\n|[\n\r\u2028\u2029]/u).map(p => p.trim()).filter(Boolean);
+
+function paginate(text, author, p, f) {
+  const size = layout.size;
+  const tracking = p.isDark ? f.nightTracking : f.tracking;
+  const bodyFont = face(f, size);
+  const available = width - 2 * layout.margin;
+  const indent = 2 * (size + tracking);
+  const paragraphs = text.trim().split(/\r\n|[\n\r\u2028\u2029]/u).map(s => s.trim()).filter(Boolean);
   const pages = [[]];
-  const limit = height - t.bottom;
-  let page = pages[0], y = t.top + t.size;
-  function next() { page = []; pages.push(page); y = t.top + t.size; }
-  for (const p of paragraphs) {
-    const lines = wrap(p, width - 2*t.margin, t.size * 2);
+  const limit = height - layout.bottom;
+  let page = pages[0], y = layout.top + size;
+
+  function next() {
+    page = [];
+    pages.push(page);
+    y = layout.top + size;
+  }
+
+  for (const para of paragraphs) {
+    const lines = wrap(para, available, indent, bodyFont, size, tracking, true);
     for (let i = 0; i < lines.length; i++) {
       const needsTwoLines = (i === 0 && lines.length > 1) || lines.length - i === 2;
-      if (y > limit || (page.length && needsTwoLines && y + t.leading > limit)) next();
+      if (y > limit || (page.length && needsTwoLines && y + p.leading > limit)) next();
       page.push({ ...lines[i], y });
-      y += t.leading;
+      y += p.leading;
     }
-    y += t.gap;
+    y += p.gap;
   }
+
   if (author.trim()) {
-    const size = Math.round(t.size * .86);
-    measure.font = face(t,size);
-    const signed = wrap('— ' + author.trim() + ' —', width - 2*t.margin, 0);
-    const signatureHeight = (signed.length-1)*size*1.5;
-    if (page.length && page.at(-1).y + 1.6*t.leading + signatureHeight > limit) {
-      const tail = page.splice(-Math.min(2,page.length));
+    const sigSize = Math.round(size * 0.8);
+    const sigTracking = Math.round(sigSize * 0.14);
+    const sigFont = face(f, sigSize);
+    const sigLeading = Math.round(sigSize * 1.55);
+    const signed = wrap(author.trim(), available, 0, sigFont, sigSize, sigTracking, false);
+    const signatureHeight = (signed.length - 1) * sigLeading;
+    const minSigOffset = p.leading * 1.65;
+
+    if (page.length && page.at(-1).y + minSigOffset + signatureHeight > limit) {
+      const tail = page.splice(-Math.min(2, page.length));
       if (page.length) next();
-      tail.forEach((item,i) => page.push({ ...item, y: t.top+t.size+i*t.leading }));
+      tail.forEach((item, i) => page.push({ ...item, y: layout.top + size + i * p.leading }));
     }
-    const base = Math.min(limit-signatureHeight, (page.at(-1)?.y ?? t.top) + t.leading*2.2);
-    signed.forEach((line,i) => page.push({ ...line, signed:true, y:base+i*size*1.5 }));
+    const base = Math.min(limit - signatureHeight, (page.at(-1)?.y ?? layout.top) + p.leading * 1.85);
+    signed.forEach((line, i) => page.push({
+      ...line,
+      signed: true,
+      sigFirst: i === 0,
+      sigSize,
+      sigFont,
+      y: base + i * sigLeading
+    }));
   }
   return pages;
 }
-function paperTile(rgb) {
+
+function mulberry32(seed) {
+  return function () {
+    let t = seed += 0x6D2B79F5;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const tileCache = new Map();
+function getPaperTile(key) {
+  if (tileCache.has(key)) return tileCache.get(key);
+  const p = papers[key];
+  const S = 256;
   const tile = document.createElement('canvas');
-  tile.width = tile.height = 32;
+  tile.width = tile.height = S;
   const ctx = tile.getContext('2d');
-  const pixels = ctx.createImageData(tile.width,tile.height);
-  let seed = 17;
-  for (let i=0; i<pixels.data.length; i+=4) {
-    seed = (Math.imul(seed,1664525)+1013904223)>>>0;
-    const tone = (seed>>>30)-1;
-    for(let k=0;k<3;k++) pixels.data[i+k]=rgb[k]+tone;
-    pixels.data[i+3]=255;
+  const img = ctx.createImageData(S, S);
+  const data = img.data;
+  const rand = mulberry32(4219);
+
+  // Layer 1: Low-frequency seamless pulp mottle (16x16 periodic value noise)
+  const G = 16;
+  const grid = new Float32Array(G * G);
+  for (let i = 0; i < G * G; i++) grid[i] = (rand() - 0.5) * 2;
+
+  const sampleMottle = (x, y) => {
+    const gx = (x / S) * G, gy = (y / S) * G;
+    const x0 = Math.floor(gx) % G, y0 = Math.floor(gy) % G;
+    const x1 = (x0 + 1) % G, y1 = (y0 + 1) % G;
+    const fx = gx - Math.floor(gx), fy = gy - Math.floor(gy);
+    const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy);
+    const a = grid[y0 * G + x0] + (grid[y0 * G + x1] - grid[y0 * G + x0]) * sx;
+    const b = grid[y1 * G + x0] + (grid[y1 * G + x1] - grid[y1 * G + x0]) * sx;
+    return a + (b - a) * sy;
+  };
+
+  // Layer 2: Triangular micro paper grain
+  const [r0, g0, b0] = p.paper;
+  const clamp = v => Math.max(0, Math.min(255, Math.round(v)));
+  for (let y = 0; y < S; y++) {
+    for (let x = 0; x < S; x++) {
+      const idx = (y * S + x) * 4;
+      const mottle = sampleMottle(x, y) * p.mottle;
+      const grain = ((rand() + rand()) - 1) * p.grain;
+      const warm = mottle * 0.18;
+      data[idx] = clamp(r0 + mottle + grain + warm);
+      data[idx + 1] = clamp(g0 + mottle + grain);
+      data[idx + 2] = clamp(b0 + mottle + grain - warm);
+      data[idx + 3] = 255;
+    }
   }
-  ctx.putImageData(pixels,0,0);
+  ctx.putImageData(img, 0, 0);
+
+  // Layer 3: Seamless organic cotton/wood fibers
+  ctx.lineCap = 'round';
+  for (let i = 0; i < 46; i++) {
+    const x = rand() * S, y = rand() * S;
+    const len = 6 + rand() * 16;
+    const angle = rand() * Math.PI * 2;
+    const bend = (rand() - 0.5) * 6;
+    const x2 = x + Math.cos(angle) * len;
+    const y2 = y + Math.sin(angle) * len;
+    const cx = (x + x2) / 2 - Math.sin(angle) * bend;
+    const cy = (y + y2) / 2 + Math.cos(angle) * bend;
+    ctx.strokeStyle = rand() > 0.62 ? p.fiberLight : p.fiberDark;
+    ctx.lineWidth = 0.65 + rand() * 0.55;
+    for (const ox of [-S, 0, S]) {
+      for (const oy of [-S, 0, S]) {
+        if (Math.max(x + ox, x2 + ox) < -4 || Math.min(x + ox, x2 + ox) > S + 4 ||
+            Math.max(y + oy, y2 + oy) < -4 || Math.min(y + oy, y2 + oy) > S + 4) continue;
+        ctx.beginPath();
+        ctx.moveTo(x + ox, y + oy);
+        ctx.quadraticCurveTo(cx + ox, cy + oy, x2 + ox, y2 + oy);
+        ctx.stroke();
+      }
+    }
+  }
+
+  tileCache.set(key, tile);
   return tile;
 }
-const textures = Object.fromEntries(Object.entries(themes).map(([k,t])=>[k,paperTile(t.paper)]));
-async function makeImage(canvas, lines, theme) {
-  const t = themes[theme], ctx = canvas.getContext('2d');
-  ctx.fillStyle = ctx.createPattern(textures[theme],'repeat');
-  ctx.fillRect(0,0,width,height);
-  ctx.fillStyle = t.ink; ctx.textBaseline = 'alphabetic';
+
+async function makeImage(canvas, lines, paperKey, fontKey, pageIndex, totalPages) {
+  const p = papers[paperKey], f = fonts[fontKey];
+  const ctx = canvas.getContext('2d');
+  const tile = getPaperTile(paperKey);
+  const pattern = ctx.createPattern(tile, 'repeat');
+  const available = width - 2 * layout.margin;
+
+  // Base paper layers 1-3
+  ctx.fillStyle = pattern;
+  ctx.fillRect(0, 0, width, height);
+
+  // Layer 4: Ambient directional daylight, soft page vignette & subtle left spine depth
+  const lightGrad = ctx.createLinearGradient(0, 0, width, height);
+  lightGrad.addColorStop(0, p.isDark ? 'rgba(255,248,236,0.024)' : 'rgba(255,254,250,0.22)');
+  lightGrad.addColorStop(0.55, 'rgba(0,0,0,0)');
+  lightGrad.addColorStop(1, p.vignette);
+  ctx.fillStyle = lightGrad;
+  ctx.fillRect(0, 0, width, height);
+
+  const rad = ctx.createRadialGradient(width * 0.48, height * 0.44, width * 0.35, width * 0.5, height * 0.5, height * 0.68);
+  rad.addColorStop(0, 'rgba(0,0,0,0)');
+  rad.addColorStop(1, p.vignette);
+  ctx.fillStyle = rad;
+  ctx.fillRect(0, 0, width, height);
+
+  const spineGrad = ctx.createLinearGradient(0, 0, 32, 0);
+  spineGrad.addColorStop(0, p.spine);
+  spineGrad.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = spineGrad;
+  ctx.fillRect(0, 0, 32, height);
+
+  // Typography pass
+  const [ir, ig, ib] = p.ink;
+  const bodyFont = face(f, layout.size);
+  ctx.textBaseline = 'alphabetic';
+  ctx.textAlign = 'left';
+
   for (const line of lines) {
-    ctx.font = face(t,line.signed ? Math.round(t.size*.86) : t.size);
-    ctx.textAlign = line.signed ? 'center' : 'left';
-    ctx.fillText(line.text, line.signed ? width/2 : t.margin+line.inset, line.y);
+    if (line.signed) {
+      if (line.sigFirst) {
+        ctx.save();
+        ctx.strokeStyle = p.muted;
+        ctx.globalAlpha = 0.36;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(width - layout.margin - 52, line.y - layout.size * 1.1);
+        ctx.lineTo(width - layout.margin, line.y - layout.size * 1.1);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.font = line.sigFont;
+      ctx.fillStyle = `rgba(${ir},${ig},${ib},0.78)`;
+      let sx = width - layout.margin - line.total;
+      for (const it of line.items) {
+        ctx.fillText(it.ch, sx + it.leftShift, line.y);
+        sx += it.advance;
+      }
+      continue;
+    }
+
+    ctx.font = bodyFont;
+    ctx.fillStyle = `rgba(${ir},${ig},${ib},0.94)`;
+    const items = line.items;
+    const gaps = items.length - 1;
+    let extraPerGap = 0;
+
+    if (!line.last && gaps > 0) {
+      const lastChar = items[items.length - 1].ch;
+      const opticalEnd = trailingSoft.test(lastChar) ? layout.size * 0.14 : 0;
+      const room = available - line.inset;
+      const slack = room - (line.total - opticalEnd);
+      if (slack > -layout.size * 0.25 && slack < layout.size * 2.2) {
+        extraPerGap = Math.min(layout.size * 0.3, slack / gaps);
+      }
+    }
+
+    let x = layout.margin + line.inset;
+    for (let i = 0; i < items.length; i++) {
+      const it = items[i];
+      ctx.fillText(it.ch, x + it.leftShift, line.y);
+      x += it.advance + (i < gaps ? extraPerGap : 0);
+    }
   }
-  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob ? resolve(blob) : reject(new Error('PNG')),'image/png'));
+
+  // Subtle bottom folio for multi-page documents
+  if (totalPages > 1) {
+    ctx.save();
+    ctx.fillStyle = p.muted;
+    ctx.globalAlpha = p.isDark ? 0.48 : 0.56;
+    ctx.font = '24px Georgia,"Times New Roman",serif';
+    ctx.textAlign = 'center';
+    const cur = String(pageIndex + 1).padStart(2, '0');
+    const tot = String(totalPages).padStart(2, '0');
+    ctx.fillText(cur + '  ·  ' + tot, width / 2, layout.folioY);
+    ctx.restore();
+  }
+
+  // Layer 5: Ink-into-paper fiber absorption pass
+  ctx.save();
+  ctx.globalAlpha = p.absorb;
+  ctx.fillStyle = pattern;
+  ctx.fillRect(0, 0, width, height);
+  ctx.restore();
+
+  return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG')), 'image/png'));
 }
+
 let generation = 0, pages = [], files = [], current = 0, originalURL = '', archiveName = '', sharing = false;
+
 function display(index) {
   if (!files[index]) return;
   current = index;
   if (originalURL) URL.revokeObjectURL(originalURL);
   originalURL = URL.createObjectURL(files[index]);
-  $('pageImage').src = originalURL; $('pageImage').hidden = false;
+  $('pageImage').src = originalURL;
+  $('pageImage').hidden = false;
   $('pageImage').alt = pages[index].map(l => l.text).join('');
   $('loading').hidden = true;
-  $('counter').textContent = String(index+1).padStart(2,'0') + '  /  ' + String(pages.length).padStart(2,'0');
-  $('prev').disabled = index===0; $('next').disabled = !files[index+1];
+  $('counter').textContent = String(index + 1).padStart(2, '0') + ' / ' + String(pages.length).padStart(2, '0');
+  $('prev').disabled = index === 0;
+  $('next').disabled = !files[index + 1];
   if ($('saver').open) updateOriginal();
 }
+
 async function render() {
-  const token = ++generation, theme = state.theme, t = themes[theme];
+  const token = ++generation;
+  const paperKey = state.paper, fontKey = state.font;
+  const p = papers[paperKey], f = fonts[fontKey];
   const text = state.text.trim() || sample;
   const author = state.text.trim() ? state.author : '';
+
   files = []; pages = []; current = 0;
   $('save').disabled = $('prev').disabled = $('next').disabled = true;
-  $('counter').textContent = '…'; $('pageImage').hidden = true; $('loading').hidden = false;
-  $('loading').textContent='正在排版…'; $('sheet').setAttribute('aria-busy','true');
-  $('status').textContent=''; $('save').querySelector('span').textContent='保存图片';
-  document.body.classList.toggle('night',theme === 'dark');
-  document.querySelector('meta[name=theme-color]').content = theme==='dark' ? '#1b1b1a' : '#efede8';
-  for (const k of Object.keys(themes)) $(k).setAttribute('aria-pressed',String(k===theme));
+  $('counter').textContent = '…';
+  $('pageImage').hidden = true;
+  $('loading').hidden = false;
+  $('loading').textContent = '正在排版…';
+  $('sheet').setAttribute('aria-busy', 'true');
+  $('status').textContent = '';
+  $('save').querySelector('span').textContent = '保存图片';
+
+  document.body.dataset.paper = paperKey;
+  document.querySelector('meta[name=theme-color]').content = p.themeColor;
+  for (const k of Object.keys(papers)) $('paper-' + k).setAttribute('aria-pressed', String(k === paperKey));
+  for (const k of Object.keys(fonts)) $('font-' + k).setAttribute('aria-pressed', String(k === fontKey));
+
   const canvas = document.createElement('canvas');
   try {
     let fontFailed = false;
-    try { await document.fonts.load(face(t),'书页'); } catch { fontFailed = true; }
+    try { await document.fonts.load(face(f), '书页'); } catch { fontFailed = true; }
     if (token !== generation) return;
-    pages = paginate(text,author,t);
-    const ordered = pages;
-    canvas.width = width; canvas.height = height;
-    archiveName = theme==='light' ? '白纸' : '夜读';
-    for(let i=0;i<ordered.length;i++) {
+    widthCaches.clear();
+    pages = paginate(text, author, p, f);
+    canvas.width = width;
+    canvas.height = height;
+    archiveName = p.label;
+
+    for (let i = 0; i < pages.length; i++) {
       if (token !== generation) return;
-      const blob = await makeImage(canvas,ordered[i],theme);
+      const blob = await makeImage(canvas, pages[i], paperKey, fontKey, i, pages.length);
       if (token !== generation) return;
-      files.push(new File([blob],archiveName+'-'+String(i+1).padStart(3,'0')+'.png',{type:'image/png'}));
-      if(i===0) display(0);
-      $('next').disabled=!files[current+1];
+      files.push(new File([blob], archiveName + '-' + String(i + 1).padStart(3, '0') + '.png', { type: 'image/png' }));
+      if (i === 0) display(0);
+      $('next').disabled = !files[current + 1];
     }
-    $('sheet').setAttribute('aria-busy','false'); $('save').disabled = false;
-    $('save').querySelector('span').textContent=files.length>1 ? '保存 '+files.length+' 张' : '保存图片';
-    if(fontFailed) $('status').textContent='已使用设备字体排版。';
+    $('sheet').setAttribute('aria-busy', 'false');
+    $('save').disabled = false;
+    $('save').querySelector('span').textContent = files.length > 1 ? '保存 ' + files.length + ' 张' : '保存图片';
+    if (fontFailed) $('status').textContent = '已使用设备字体排版。';
   } catch {
-    if(token===generation) {
-      $('loading').hidden=false; $('loading').textContent='暂时无法生成图片，请重新预览。';
-      $('sheet').setAttribute('aria-busy','false');
+    if (token === generation) {
+      $('loading').hidden = false;
+      $('loading').textContent = '暂时无法生成图片，请重新预览。';
+      $('sheet').setAttribute('aria-busy', 'false');
     }
-  } finally { canvas.width=canvas.height=1; }
+  } finally {
+    canvas.width = canvas.height = 1;
+  }
 }
-for(const key of Object.keys(themes)) $(key).onclick=()=>{ if(state.theme!==key&&!sharing){ state.theme=key; persist(); render(); } };
-$('prev').onclick=()=>display(current-1); $('next').onclick=()=>display(current+1);
+
+for (const key of Object.keys(papers)) {
+  $('paper-' + key).onclick = () => {
+    if (state.paper !== key && !sharing) {
+      state.paper = key;
+      persist();
+      render();
+    }
+  };
+}
+for (const key of Object.keys(fonts)) {
+  $('font-' + key).onclick = () => {
+    if (state.font !== key && !sharing) {
+      state.font = key;
+      persist();
+      render();
+    }
+  };
+}
+
+$('prev').onclick = () => display(current - 1);
+$('next').onclick = () => display(current + 1);
+
 let touch;
-$('sheet').addEventListener('touchstart',e=>{touch=e.touches.length===1?e.touches[0]:null;},{passive:true});
-$('sheet').addEventListener('touchend',e=>{
-  if(!touch) return;
-  const dx=e.changedTouches[0].clientX-touch.clientX,dy=e.changedTouches[0].clientY-touch.clientY;
-  if(Math.abs(dx)>36&&Math.abs(dx)>Math.abs(dy)*1.4) display(current+(dx<0?1:-1));
-  touch=null;
-},{passive:true});
-document.addEventListener('keydown',e=>{
-  if(document.querySelector('dialog[open]')) return;
-  if(e.key==='ArrowRight') display(current+1);
-  if(e.key==='ArrowLeft') display(current-1);
+$('sheet').addEventListener('touchstart', e => { touch = e.touches.length === 1 ? e.touches[0] : null; }, { passive: true });
+$('sheet').addEventListener('touchend', e => {
+  if (!touch) return;
+  const dx = e.changedTouches[0].clientX - touch.clientX;
+  const dy = e.changedTouches[0].clientY - touch.clientY;
+  if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy) * 1.4) display(current + (dx < 0 ? 1 : -1));
+  touch = null;
+}, { passive: true });
+
+document.addEventListener('keydown', e => {
+  if (document.querySelector('dialog[open]')) return;
+  if (e.key === 'ArrowRight') display(current + 1);
+  if (e.key === 'ArrowLeft') display(current - 1);
 });
+
 function edit() {
-  $('bodyText').value=state.text; $('author').value=state.author;
-  $('bodyText').setCustomValidity(''); $('editor').showModal(); $('bodyText').focus();
+  $('bodyText').value = state.text;
+  $('author').value = state.author;
+  $('bodyText').setCustomValidity('');
+  $('editor').showModal();
+  $('bodyText').focus();
 }
-$('edit').onclick=edit;
-$('bodyText').oninput=()=>$('bodyText').setCustomValidity('');
-$('editorForm').onsubmit=e=>{
+$('edit').onclick = edit;
+$('bodyText').oninput = () => $('bodyText').setCustomValidity('');
+$('editorForm').onsubmit = e => {
   e.preventDefault();
-  if(!$('bodyText').value.trim()) { $('bodyText').setCustomValidity('请贴入正文'); $('bodyText').reportValidity(); return; }
-  state.text=$('bodyText').value; state.author=$('author').value.trim(); persist();
-  $('edit').querySelector('span').textContent='编辑文字'; $('editor').close(); render();
+  if (!$('bodyText').value.trim()) {
+    $('bodyText').setCustomValidity('请贴入正文');
+    $('bodyText').reportValidity();
+    return;
+  }
+  state.text = $('bodyText').value;
+  state.author = $('author').value.trim();
+  persist();
+  $('edit').querySelector('span').textContent = '编辑文字';
+  $('editor').close();
+  render();
 };
-document.querySelectorAll('dialog .close').forEach(button=>button.onclick=()=>button.closest('dialog').close());
+
+document.querySelectorAll('dialog .close').forEach(button => button.onclick = () => button.closest('dialog').close());
+
 function updateOriginal() {
-  $('original').src=originalURL; $('download').href=originalURL; $('download').download=files[current].name;
-  $('saveCount').textContent=(current+1)+' / '+pages.length;
-  $('backPage').disabled=current===0; $('forwardPage').disabled=current===files.length-1;
+  $('original').src = originalURL;
+  $('download').href = originalURL;
+  $('download').download = files[current].name;
+  $('saveCount').textContent = (current + 1) + ' / ' + pages.length;
+  $('backPage').disabled = current === 0;
+  $('forwardPage').disabled = current === files.length - 1;
 }
-$('backPage').onclick=()=>display(current-1); $('forwardPage').onclick=()=>display(current+1);
-$('save').onclick=async()=>{
-  if(!files.length||sharing) return;
-  sharing=true;
+$('backPage').onclick = () => display(current - 1);
+$('forwardPage').onclick = () => display(current + 1);
+
+$('save').onclick = async () => {
+  if (!files.length || sharing) return;
+  sharing = true;
   try {
-    if(navigator.canShare?.({files})) { await navigator.share({files}); return; }
-  } catch(error) { if(error.name==='AbortError') return; }
-  finally { sharing=false; }
-  $('saver').showModal(); updateOriginal();
+    if (navigator.canShare?.({ files })) { await navigator.share({ files }); return; }
+  } catch (error) {
+    if (error.name === 'AbortError') return;
+  } finally {
+    sharing = false;
+  }
+  $('saver').showModal();
+  updateOriginal();
 };
-if(state.text.trim()) $('edit').querySelector('span').textContent='编辑文字';
+
+if (state.text.trim()) $('edit').querySelector('span').textContent = '编辑文字';
 render();
