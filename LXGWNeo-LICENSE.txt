@@ -1,0 +1,9 @@
+=== PaperMing (LXGW Neo ZhiSong Version 1.071;November 11, 2026) ===
+Copyright(c) 2023-2026 LXGW; Information-technology Promotion Agency, Japan (IPA), 2003-2019. You must accept "https://opensource.org/licenses/IPA/" to use this product.
+https://opensource.org/licenses/IPA/
+License URL: https://opensource.org/licenses/IPA/
+
+=== PaperHei (LXGW Neo XiHei Version 1.309;November 10, 2026) ===
+Copyright(c) 2021-2026 LXGW; Information-technology Promotion Agency, Japan (IPA), 2003-2019. You must accept "https://opensource.org/licenses/IPA/" to use this product.
+https://opensource.org/licenses/IPA/
+License URL: https://opensource.org/licenses/IPA/
