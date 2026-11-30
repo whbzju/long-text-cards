@@ -24,12 +24,18 @@
       <button id="paper-celadon" data-paper="celadon" aria-pressed="false"><i class="swatch celadon"></i><span>竹青</span></button>
       <button id="paper-night" data-paper="night" aria-pressed="false"><i class="swatch night"></i><span>松烟</span></button>
     </div>
-    <div class="fonts" role="group" aria-label="字体选择">
+    <div class="segments fonts" role="group" aria-label="字体选择">
       <button id="font-kai" data-font="kai" aria-pressed="true">文楷</button>
       <button id="font-song" data-font="song" aria-pressed="false">宋体</button>
       <button id="font-fang" data-font="fang" aria-pressed="false">仿宋</button>
       <button id="font-ming" data-font="ming" aria-pressed="false">明朝</button>
       <button id="font-hei" data-font="hei" aria-pressed="false">晰黑</button>
+    </div>
+    <div class="segments genres" role="group" aria-label="排版选择">
+      <button data-genre="auto" aria-pressed="true">自动</button>
+      <button data-genre="prose" aria-pressed="false">散文</button>
+      <button data-genre="verse" aria-pressed="false">诗歌</button>
+      <button data-genre="dialogue" aria-pressed="false">对话</button>
     </div>
   </section>
   <footer>
@@ -45,9 +51,6 @@
 <dialog id="editor"><form id="editorForm">
   <div class="dialogTitle"><h2>贴入文字</h2><button type="button" class="close" aria-label="关闭编辑">×</button></div>
   <textarea id="bodyText" aria-label="正文" placeholder="在这里粘贴正文，换行即可分段。" required></textarea>
-  <label class="authorLine" for="genre">排版<select id="genre">
-    <option value="auto">自动</option><option value="prose">散文</option><option value="verse">诗歌</option><option value="dialogue">对话</option>
-  </select></label>
   <label class="authorLine" for="author">署名<input id="author" placeholder="选填" maxlength="48"></label>
   <button class="primary wide" id="preview">预览书页</button>
 </form></dialog>

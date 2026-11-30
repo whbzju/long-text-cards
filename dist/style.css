@@ -228,7 +228,7 @@ svg {
   display: none !important;
 }
 
-/* Style Controls Dock: 5 Papers + 5 Fonts */
+/* Paper, typeface and layout controls */
 .controls {
   display: flex;
   flex-direction: column;
@@ -298,16 +298,17 @@ svg {
 .swatch.celadon { background: #e5ece5; }
 .swatch.night { background: #1b1a18; border-color: rgba(255, 255, 255, 0.24); }
 
-.fonts {
+.segments {
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
   padding: 3px;
   background: var(--pill-bg);
   border-radius: 22px;
   transition: background-color 0.25s ease;
 }
 
-.fonts button {
+.segments button {
   min-height: 36px;
   border-radius: 19px;
   font-size: 13px;
@@ -316,13 +317,14 @@ svg {
   transition: background-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
 }
 
+.genres button { font-family: PaperSong, "Songti SC", serif; }
 #font-kai { font-family: PaperKai, "Kaiti SC", serif; }
 #font-song { font-family: PaperSong, "Songti SC", serif; }
 #font-fang { font-family: PaperFang, "STFangsong", "FangSong", serif; }
 #font-ming { font-family: PaperMing, "Songti SC", serif; }
 #font-hei { font-family: PaperHei, -apple-system, "PingFang SC", sans-serif; }
 
-.fonts button[aria-pressed="true"] {
+.segments button[aria-pressed="true"] {
   background: var(--pill-active);
   color: var(--pill-active-ink);
   box-shadow: 0 1px 4px rgba(32, 26, 18, 0.14);
@@ -497,7 +499,7 @@ textarea:focus, input:focus {
   .reader {
     padding-inline: 10px;
   }
-  .fonts button {
+  .segments button {
     font-size: 12px;
   }
   .primary {
@@ -505,16 +507,6 @@ textarea:focus, input:focus {
   }
 }
 
-#genre {
-  flex: 1;
-  min-height: 44px;
-  padding: 0 8px;
-  font: inherit;
-  color: var(--ink);
-  background: var(--card);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
 .downloadLink {
   display: block;
   text-align: center;

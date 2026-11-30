@@ -677,6 +677,7 @@ async function render() {
   document.querySelector('meta[name=theme-color]').content = p.themeColor;
   for (const k of Object.keys(papers)) $('paper-' + k).setAttribute('aria-pressed', String(k === state.paper));
   for (const k of Object.keys(fonts)) $('font-' + k).setAttribute('aria-pressed', String(k === state.font));
+  for (const button of genreButtons) button.setAttribute('aria-pressed', String(button.dataset.genre === state.genre));
   try {
     let fontFailed = false;
     try { await document.fonts.load(face(f), '书页'); } catch { fontFailed = true; }
@@ -693,26 +694,17 @@ async function render() {
     }
   }
 }
-for (const key of Object.keys(papers)) {
-  $('paper-' + key).onclick = () => {
-    if (state.paper !== key) {
-      state.paper = key;
-      state.saved = [];
-      persist();
-      render();
-    }
-  };
+function selectStyle(property, key) {
+  if (state[property] === key) return;
+  state[property] = key;
+  state.saved = [];
+  persist();
+  render();
 }
-for (const key of Object.keys(fonts)) {
-  $('font-' + key).onclick = () => {
-    if (state.font !== key) {
-      state.font = key;
-      state.saved = [];
-      persist();
-      render();
-    }
-  };
-}
+for (const key of Object.keys(papers)) $('paper-' + key).onclick = () => selectStyle('paper', key);
+for (const key of Object.keys(fonts)) $('font-' + key).onclick = () => selectStyle('font', key);
+const genreButtons = document.querySelectorAll('button[data-genre]');
+for (const button of genreButtons) button.onclick = () => selectStyle('genre', button.dataset.genre);
 
 $('prev').onclick = () => display(current - 1);
 $('next').onclick = () => display(current + 1);
@@ -736,7 +728,6 @@ document.addEventListener('keydown', e => {
 function edit() {
   $('bodyText').value = state.text;
   $('author').value = state.author;
-  $('genre').value = state.genre;
   $('bodyText').setCustomValidity('');
   $('editor').showModal();
   $('bodyText').focus();
@@ -750,8 +741,7 @@ $('editorForm').onsubmit = e => {
     $('bodyText').reportValidity();
     return;
   }
-  if (state.text !== $('bodyText').value || state.author !== $('author').value.trim() || state.genre !== $('genre').value) state.saved = [];
-  state.genre = $('genre').value;
+  if (state.text !== $('bodyText').value || state.author !== $('author').value.trim()) state.saved = [];
   state.text = $('bodyText').value;
   state.author = $('author').value.trim();
   persist();
