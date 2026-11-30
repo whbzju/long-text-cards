@@ -159,13 +159,15 @@ const sample = `从旧书店出来，雨已经停了。巷口修伞的人还没�
 到家我把书搁上窗台，去厨房烧水。水还没开，楼下传来几声自行车铃。我推开窗看了一眼，一个穿蓝色雨衣的小孩正学着骑车，他的父亲跟在后面，手早就松开了。
 后来那本书在窗边放了好些日子。每次经过，我总想起那个铅笔写的字，和那天下午桥上的风。`;
 
-let state = { text: '', author: '', paper: 'ivory', font: 'kai' };
+let state = { text: '', author: '', paper: 'ivory', font: 'kai', genre: 'auto', saved: [] };
 try {
   const draft = JSON.parse(localStorage.getItem('zhijian-draft') || '{}');
   for (const key of ['text', 'author']) if (typeof draft[key] === 'string') state[key] = draft[key];
   if (draft.paper && papers[draft.paper]) state.paper = draft.paper;
   else if (draft.theme === 'dark') { state.paper = 'night'; state.font = 'song'; }
-  if (draft.font && fonts[draft.font]) state.font = draft.font;
+  if (Object.hasOwn(fonts, draft.font)) state.font = draft.font;
+  if (['prose', 'verse', 'dialogue'].includes(draft.genre)) state.genre = draft.genre;
+  if (Array.isArray(draft.saved)) state.saved = [...new Set(draft.saved.filter(i => Number.isSafeInteger(i) && i >= 0))];
 } catch {}
 function persist() { try { localStorage.setItem('zhijian-draft', JSON.stringify(state)); } catch {} }
 
@@ -273,14 +275,32 @@ function wrap(text, available, indent, fontStr, size, tracking, optical = true) 
   return lines;
 }
 
-function paginate(text, author, p, f) {
+function detectGenre(lines) {
+  const spoken = /^(?:[“「『"—]|(?:问|答|[^，。！？：:\s]{1,5})[：:])/u;
+  if (lines.length >= 2 && lines.filter(line => spoken.test(line.trimStart())).length >= lines.length * 0.6) return 'dialogue';
+  const short = lines.filter(line => line.trim().length <= 18).length;
+  if (lines.length >= 3 && short >= lines.length * 0.8 &&
+      lines.filter(line => /[。！？.!?][”’」』"]?$/.test(line.trimEnd())).length < lines.length / 2) return 'verse';
+  return 'prose';
+}
+
+function paginate(text, author, p, f, requestedGenre) {
+  const raw = text.replace(/\r\n|[\r\u2028\u2029]/gu, '\n').split('\n');
+  const paragraphs = raw.filter(s => s.trim());
+  const genre = requestedGenre === 'auto' ? detectGenre(paragraphs) : requestedGenre;
+  const isVerse = genre === 'verse';
+  // Give short passages a larger face. Longer works retain a consistent body size on every page.
+  const length = paragraphs.reduce((n, line) => n + line.trim().length, 0);
+  const short = paragraphs.length <= 2 && genre === 'prose';
+  const boost = short ? Math.round(22 * Math.max(0, 1 - length / 120)) : 0;
+  f = { ...f, size: f.size + boost };
+
   const size = f.size;
-  const leading = p.leading + f.leadingOffset;
+  const leading = p.leading + f.leadingOffset + boost + (isVerse ? 6 : 0);
   const tracking = p.isDark ? f.nightTracking : f.tracking;
   const bodyFont = face(f, size);
   const available = width - 2 * layout.margin;
-  const indent = 2 * (size + tracking);
-  const paragraphs = text.trim().split(/\r\n|[\n\r\u2028\u2029]/u).map(s => s.trim()).filter(Boolean);
+  const indent = genre === 'prose' && !boost ? 2 * (size + tracking) : 0;
   const pages = [[]];
   const limit = height - layout.bottom;
   let page = pages[0], y = layout.top + size;
@@ -291,16 +311,36 @@ function paginate(text, author, p, f) {
     y = layout.top + size;
   }
 
-  for (const para of paragraphs) {
-    const lines = wrap(para, available, indent, bodyFont, size, tracking, true);
-    for (let i = 0; i < lines.length; i++) {
-      const needsTwoLines = (i === 0 && lines.length > 1) || lines.length - i === 2;
+  let group = [];
+  function placeGroup() {
+    if (!group.length) return;
+    const groupHeight = (group.length - 1) * leading;
+    if (isVerse && page.length && groupHeight <= limit - layout.top - size && y + groupHeight > limit) next();
+    for (let i = 0; i < group.length; i++) {
+      const needsTwoLines = (i === 0 && group.length > 1) || group.length - i === 2;
       if (y > limit || (page.length && needsTwoLines && y + leading > limit)) next();
-      page.push({ ...lines[i], y });
+      page.push({ ...group[i], y });
       y += leading;
     }
-    y += p.gap;
+    group = [];
   }
+
+  for (const rawLine of raw) {
+    if (!rawLine.trim()) {
+      if (isVerse && group.length) {
+        placeGroup();
+        y += leading * 0.62;
+      }
+      continue;
+    }
+    const lines = wrap(isVerse ? rawLine.trimEnd() : rawLine.trim(), available, indent, bodyFont, size, tracking);
+    for (const line of lines) group.push(line);
+    if (!isVerse) {
+      placeGroup();
+      y += genre === 'dialogue' ? p.gap * 0.65 : p.gap;
+    }
+  }
+  placeGroup();
 
   if (author.trim()) {
     const sigSize = Math.round(size * 0.8);
@@ -326,7 +366,13 @@ function paginate(text, author, p, f) {
       y: base + i * sigLeading
     }));
   }
-  return pages;
+  if (pages.length === 1 && page.length) {
+    const freeSpace = limit - page.at(-1).y;
+    const shift = Math.max(0, Math.round(freeSpace * (genre === 'dialogue' ? 0.26 : 0.41)));
+    for (const line of page) line.y += shift;
+  }
+  return { pages, size, genre };
+
 }
 
 function mulberry32(seed) {
@@ -450,9 +496,8 @@ function getPaperTile(key) {
   return tile;
 }
 
-async function makeImage(canvas, lines, paperKey, fontKey, pageIndex, totalPages) {
+async function makeImage(canvas, lines, paperKey, fontKey, pageIndex, totalPages, size, genre) {
   const p = papers[paperKey], f = fonts[fontKey];
-  const size = f.size;
   const ctx = canvas.getContext('2d');
   const tile = getPaperTile(paperKey);
   const pattern = ctx.createPattern(tile, 'repeat');
@@ -517,7 +562,7 @@ async function makeImage(canvas, lines, paperKey, fontKey, pageIndex, totalPages
     const gaps = items.length - 1;
     let extraPerGap = 0;
 
-    if (!line.last && gaps > 0) {
+    if (genre === 'prose' && !line.last && gaps > 0) {
       const lastChar = items[items.length - 1].ch;
       const opticalEnd = trailingSoft.test(lastChar) ? size * 0.14 : 0;
       const room = available - line.inset;
@@ -558,83 +603,101 @@ async function makeImage(canvas, lines, paperKey, fontKey, pageIndex, totalPages
   return new Promise((resolve, reject) => canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('PNG')), 'image/png'));
 }
 
-let generation = 0, pages = [], files = [], current = 0, originalURL = '', archiveName = '', sharing = false;
+let generation = 0, current = 0, pages = [], pageStyle, originalURL = '', currentFile;
+const imageCache = new Map();
+let request = 0;
+function savedStatus() {
+  if (!state.saved.length) return '';
+  return state.saved.length === pages.length ? '已确认全部保存到相册' : '已确认保存 ' + state.saved.length + ' / ' + pages.length + ' 页';
+}
 
-function display(index) {
-  if (!files[index]) return;
+async function display(index) {
+  if (!pages[index]) return;
+  const ticket = ++request;
   current = index;
-  if (originalURL) URL.revokeObjectURL(originalURL);
-  originalURL = URL.createObjectURL(files[index]);
-  $('pageImage').src = originalURL;
-  $('pageImage').hidden = false;
-  $('pageImage').alt = pages[index].map(l => l.text).join('');
-  $('loading').hidden = true;
-  $('counter').textContent = String(index + 1).padStart(2, '0') + ' / ' + String(pages.length).padStart(2, '0');
+  currentFile = null;
+  $('save').disabled = true;
   $('prev').disabled = index === 0;
-  $('next').disabled = !files[index + 1];
+  $('next').disabled = index === pages.length - 1;
+  $('counter').textContent = (index + 1) + ' / ' + pages.length;
+  $('sheet').setAttribute('aria-busy', 'true');
+  $('pageImage').hidden = true;
+  $('loading').textContent = '正在生成书页…';
+  $('loading').hidden = false;
   if ($('saver').open) updateOriginal();
+  const canvas = document.createElement('canvas');
+  try {
+    let file = imageCache.get(index);
+    if (!file) {
+      canvas.width = width;
+      canvas.height = height;
+      const blob = await makeImage(canvas, pages[index], state.paper, state.font, index, pages.length, pageStyle.size, pageStyle.genre);
+      if (ticket !== request) return;
+      const name = papers[state.paper].label + '-' + fonts[state.font].label + '-' + String(index + 1).padStart(3, '0') + '.png';
+      file = new File([blob], name, {type:'image/png'});
+      if (imageCache.size >= 3) imageCache.delete(imageCache.keys().next().value);
+      imageCache.set(index, file);
+    }
+    if (originalURL) URL.revokeObjectURL(originalURL);
+    originalURL = URL.createObjectURL(file);
+    currentFile = file;
+    $('pageImage').src = originalURL;
+    $('pageImage').alt = pages[index].map(line => line.text).join('');
+    $('pageImage').hidden = false;
+    $('loading').hidden = true;
+    $('save').disabled = false;
+    $('save').querySelector('span').textContent = state.saved.includes(index) ? '已确认保存' : '保存到相册';
+    if ($('saver').open) updateOriginal();
+  } catch {
+    if (ticket === request) $('loading').textContent = '生成失败，请重新预览。';
+  } finally {
+    canvas.width = canvas.height = 1;
+    if (ticket === request) $('sheet').setAttribute('aria-busy', 'false');
+  }
 }
 
 async function render() {
   const token = ++generation;
-  const paperKey = state.paper, fontKey = state.font;
-  const p = papers[paperKey], f = fonts[fontKey];
-  const text = state.text.trim() || sample;
+  request++;
+  imageCache.clear();
+  currentFile = null;
+  pages = [];
+  const f = fonts[state.font], p = papers[state.paper];
+  const text = state.text.trim() ? state.text : sample;
   const author = state.text.trim() ? state.author : '';
-
-  files = []; pages = []; current = 0;
   $('save').disabled = $('prev').disabled = $('next').disabled = true;
-  $('counter').textContent = '…';
   $('pageImage').hidden = true;
   $('loading').hidden = false;
   $('loading').textContent = '正在排版…';
   $('sheet').setAttribute('aria-busy', 'true');
+  $('counter').textContent = '…';
   $('status').textContent = '';
-  $('save').querySelector('span').textContent = '保存图片';
-
-  document.body.dataset.paper = paperKey;
+  $('save').querySelector('span').textContent = '保存到相册';
+  document.body.dataset.paper = state.paper;
   document.querySelector('meta[name=theme-color]').content = p.themeColor;
-  for (const k of Object.keys(papers)) $('paper-' + k).setAttribute('aria-pressed', String(k === paperKey));
-  for (const k of Object.keys(fonts)) $('font-' + k).setAttribute('aria-pressed', String(k === fontKey));
-
-  const canvas = document.createElement('canvas');
+  for (const k of Object.keys(papers)) $('paper-' + k).setAttribute('aria-pressed', String(k === state.paper));
+  for (const k of Object.keys(fonts)) $('font-' + k).setAttribute('aria-pressed', String(k === state.font));
   try {
     let fontFailed = false;
     try { await document.fonts.load(face(f), '书页'); } catch { fontFailed = true; }
     if (token !== generation) return;
     widthCaches.clear();
-    pages = paginate(text, author, p, f);
-    canvas.width = width;
-    canvas.height = height;
-    archiveName = p.label + '-' + f.label;
-
-    for (let i = 0; i < pages.length; i++) {
-      if (token !== generation) return;
-      const blob = await makeImage(canvas, pages[i], paperKey, fontKey, i, pages.length);
-      if (token !== generation) return;
-      files.push(new File([blob], archiveName + '-' + String(i + 1).padStart(3, '0') + '.png', { type: 'image/png' }));
-      if (i === 0) display(0);
-      $('next').disabled = !files[current + 1];
-    }
-    $('sheet').setAttribute('aria-busy', 'false');
-    $('save').disabled = false;
-    $('save').querySelector('span').textContent = files.length > 1 ? '保存 ' + files.length + ' 张' : '保存图片';
-    if (fontFailed) $('status').textContent = '已使用设备字体排版。';
+    pageStyle = paginate(text, author, p, f, state.genre);
+    pages = pageStyle.pages;
+    $('status').textContent = [fontFailed ? '已使用设备字体排版。' : '', savedStatus()].filter(Boolean).join(' ');
+    await display(0);
   } catch {
     if (token === generation) {
-      $('loading').hidden = false;
-      $('loading').textContent = '暂时无法生成图片，请重新预览。';
+      $('loading').textContent = '暂时无法排版，请重新预览。';
       $('sheet').setAttribute('aria-busy', 'false');
     }
-  } finally {
-    canvas.width = canvas.height = 1;
   }
 }
-
 for (const key of Object.keys(papers)) {
   $('paper-' + key).onclick = () => {
-    if (state.paper !== key && !sharing) {
+    if (state.paper !== key) {
       state.paper = key;
+      state.saved = [];
       persist();
       render();
     }
@@ -642,8 +705,9 @@ for (const key of Object.keys(papers)) {
 }
 for (const key of Object.keys(fonts)) {
   $('font-' + key).onclick = () => {
-    if (state.font !== key && !sharing) {
+    if (state.font !== key) {
       state.font = key;
+      state.saved = [];
       persist();
       render();
     }
@@ -672,6 +736,7 @@ document.addEventListener('keydown', e => {
 function edit() {
   $('bodyText').value = state.text;
   $('author').value = state.author;
+  $('genre').value = state.genre;
   $('bodyText').setCustomValidity('');
   $('editor').showModal();
   $('bodyText').focus();
@@ -685,6 +750,8 @@ $('editorForm').onsubmit = e => {
     $('bodyText').reportValidity();
     return;
   }
+  if (state.text !== $('bodyText').value || state.author !== $('author').value.trim() || state.genre !== $('genre').value) state.saved = [];
+  state.genre = $('genre').value;
   state.text = $('bodyText').value;
   state.author = $('author').value.trim();
   persist();
@@ -696,28 +763,38 @@ $('editorForm').onsubmit = e => {
 document.querySelectorAll('dialog .close').forEach(button => button.onclick = () => button.closest('dialog').close());
 
 function updateOriginal() {
-  $('original').src = originalURL;
-  $('download').href = originalURL;
-  $('download').download = files[current].name;
+  const saved = state.saved.includes(current);
+  $('original').hidden = !currentFile;
+  $('download').hidden = !currentFile;
+  if (currentFile) {
+    $('original').src = originalURL;
+    $('download').href = originalURL;
+    $('download').download = currentFile.name;
+  }
   $('saveCount').textContent = (current + 1) + ' / ' + pages.length;
+  $('saveHint').textContent = [savedStatus(), '长按原图，选择「存储到照片」或「保存图片」。'].filter(Boolean).join('。');
   $('backPage').disabled = current === 0;
-  $('forwardPage').disabled = current === files.length - 1;
+  $('forwardPage').disabled = current === pages.length - 1;
+  $('confirmSaved').disabled = !currentFile || saved;
+  $('confirmSaved').textContent = saved ? '已确认保存此页' : '我已保存此页';
 }
 $('backPage').onclick = () => display(current - 1);
 $('forwardPage').onclick = () => display(current + 1);
-
-$('save').onclick = async () => {
-  if (!files.length || sharing) return;
-  sharing = true;
-  try {
-    if (navigator.canShare?.({ files })) { await navigator.share({ files }); return; }
-  } catch (error) {
-    if (error.name === 'AbortError') return;
-  } finally {
-    sharing = false;
-  }
+$('save').onclick = () => {
+  if (!currentFile) return;
   $('saver').showModal();
   updateOriginal();
+};
+$('confirmSaved').onclick = () => {
+  if (!currentFile || state.saved.includes(current)) return;
+  state.saved.push(current);
+  persist();
+  $('status').textContent = savedStatus();
+  $('save').querySelector('span').textContent = '已确认保存';
+  const remaining = pages.findIndex((_, i) => i > current && !state.saved.includes(i));
+  const next = remaining >= 0 ? remaining : pages.findIndex((_, i) => !state.saved.includes(i));
+  if (next >= 0) display(next);
+  else $('saver').close();
 };
 
 if (state.text.trim()) $('edit').querySelector('span').textContent = '编辑文字';

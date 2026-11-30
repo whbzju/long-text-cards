@@ -504,3 +504,22 @@ textarea:focus, input:focus {
     padding-inline: 14px;
   }
 }
+
+#genre {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 8px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.downloadLink {
+  display: block;
+  text-align: center;
+  color: var(--muted);
+  padding: 10px;
+  font-size: 14px;
+}
+#original { -webkit-touch-callout: default; }
