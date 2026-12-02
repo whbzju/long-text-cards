@@ -152,6 +152,8 @@ const fonts = {
   }
 };
 
+const sizeScales = { small: 0.90, standard: 1, large: 1.18, extraLarge: 1.38 };
+
 const sample = `从旧书店出来，雨已经停了。巷口修伞的人还没收摊，把一把把撑开的伞倒过来，搁在矮墙上晾。路过的人都放慢了脚步，好像那里种着一排说不出名字的花。
 我买的书很薄，夹在外套里，走起来碰到肋骨。等红灯的时候翻开，有人在一处页角写了一个小小的「是」。铅笔很轻，迎着天光才看得真切。
 那一页写的也寻常：夏天的夜里，母亲总要留半扇窗。我想，写下这个字的人，多半也有一扇记了很久的窗。
@@ -159,12 +161,13 @@ const sample = `从旧书店出来，雨已经停了。巷口修伞的人还没�
 到家我把书搁上窗台，去厨房烧水。水还没开，楼下传来几声自行车铃。我推开窗看了一眼，一个穿蓝色雨衣的小孩正学着骑车，他的父亲跟在后面，手早就松开了。
 后来那本书在窗边放了好些日子。每次经过，我总想起那个铅笔写的字，和那天下午桥上的风。`;
 
-let state = { text: '', author: '', paper: 'ivory', font: 'kai', genre: 'auto', savedKey: '' };
+let state = { text: '', author: '', paper: 'ivory', font: 'kai', textSize: 'standard', genre: 'auto', savedKey: '' };
 try {
   const draft = JSON.parse(localStorage.getItem('zhijian-draft') || '{}');
   for (const key of ['text', 'author']) if (typeof draft[key] === 'string') state[key] = draft[key];
   if (draft.paper && papers[draft.paper]) state.paper = draft.paper;
   else if (draft.theme === 'dark') { state.paper = 'night'; state.font = 'song'; }
+  if (Object.hasOwn(sizeScales, draft.textSize)) state.textSize = draft.textSize;
   if (Object.hasOwn(fonts, draft.font)) state.font = draft.font;
   if (['prose', 'verse', 'dialogue'].includes(draft.genre)) state.genre = draft.genre;
   if (typeof draft.savedKey === 'string') state.savedKey = draft.savedKey;
@@ -284,7 +287,7 @@ function detectGenre(lines) {
   return 'prose';
 }
 
-function paginate(text, author, p, f, requestedGenre) {
+function paginate(text, author, p, f, requestedGenre, scale = 1) {
   const raw = text.replace(/\r\n|[\r\u2028\u2029]/gu, '\n').split('\n');
   const paragraphs = raw.filter(s => s.trim());
   const genre = requestedGenre === 'auto' ? detectGenre(paragraphs) : requestedGenre;
@@ -293,11 +296,9 @@ function paginate(text, author, p, f, requestedGenre) {
   const length = paragraphs.reduce((n, line) => n + line.trim().length, 0);
   const short = paragraphs.length <= 2 && genre === 'prose';
   const boost = short ? Math.round(22 * Math.max(0, 1 - length / 120)) : 0;
-  f = { ...f, size: f.size + boost };
-
-  const size = f.size;
-  const leading = p.leading + f.leadingOffset + boost + (isVerse ? 6 : 0);
-  const tracking = p.isDark ? f.nightTracking : f.tracking;
+  const size = Math.round((f.size + boost) * scale);
+  const leading = Math.round((p.leading + f.leadingOffset + boost + (isVerse ? 6 : 0)) * scale);
+  const tracking = (p.isDark ? f.nightTracking : f.tracking) * scale;
   const bodyFont = face(f, size);
   const available = width - 2 * layout.margin;
   const indent = genre === 'prose' && !boost ? 2 * (size + tracking) : 0;
@@ -337,7 +338,7 @@ function paginate(text, author, p, f, requestedGenre) {
     for (const line of lines) group.push(line);
     if (!isVerse) {
       placeGroup();
-      y += genre === 'dialogue' ? p.gap * 0.65 : p.gap;
+      y += p.gap * scale * (genre === 'dialogue' ? 0.65 : 1);
     }
   }
   placeGroup();
@@ -371,7 +372,14 @@ function paginate(text, author, p, f, requestedGenre) {
     const shift = Math.max(0, Math.round(freeSpace * (genre === 'dialogue' ? 0.26 : 0.41)));
     for (const line of page) line.y += shift;
   }
-  return { pages, size, genre };
+  // Whitespace may disappear at a line break. Count visible text to keep the reading position after reflow.
+  let offset = 0;
+  const offsets = pages.map(lines => {
+    const start = offset;
+    for (const line of lines) offset += line.text.replace(/\s/gu, '').length;
+    return start;
+  });
+  return { pages, size, genre, offsets };
 
 }
 
@@ -615,7 +623,9 @@ const isWeChat = /MicroMessenger/i.test(navigator.userAgent);
 function currentRenderKey() {
   const text = state.text.trim() ? state.text : sample;
   const author = state.text.trim() ? state.author : '';
-  return [text, author, state.paper, state.font, state.genre, layout.margin].join('\0');
+  const parts = [text, author, state.paper, state.font, state.genre, layout.margin];
+  if (state.textSize !== 'standard') parts.push(state.textSize);
+  return parts.join('\0');
 }
 
 function extractTitle(text) {
@@ -675,12 +685,14 @@ function saveButtonLabel() {
 async function buildPageFile(index) {
   const cached = imageCache.get(index);
   if (cached) return cached;
+  const token = generation;
   const canvas = document.createElement('canvas');
   try {
     canvas.width = width;
     canvas.height = height;
     const blob = await makeImage(canvas, pages[index], state.paper, state.font, index, pages.length, pageStyle.size, pageStyle.genre);
     const file = new File([blob], pageFileName(index), { type: 'image/png' });
+    if (token !== generation) return file;
     if (imageCache.size >= 4) imageCache.delete(imageCache.keys().next().value);
     imageCache.set(index, file);
     return file;
@@ -719,7 +731,7 @@ async function display(index) {
   }
 }
 
-async function render() {
+async function render(readingOffset = 0) {
   const token = ++generation;
   request++;
   imageCache.clear();
@@ -735,6 +747,7 @@ async function render() {
   $('counter').textContent = '…';
   $('status').textContent = '';
   $('save').querySelector('span').textContent = saveButtonLabel();
+  $('textSize').value = state.textSize;
   document.body.dataset.paper = state.paper;
   document.querySelector('meta[name=theme-color]').content = p.themeColor;
   const genreNames = { prose: '散文', verse: '诗歌', dialogue: '对话' };
@@ -750,10 +763,11 @@ async function render() {
     try { await document.fonts.load(face(f), '书页'); } catch { fontFailed = true; }
     if (token !== generation) return;
     widthCaches.clear();
-    pageStyle = paginate(text, author, p, f, state.genre);
+    pageStyle = paginate(text, author, p, f, state.genre, sizeScales[state.textSize]);
     pages = pageStyle.pages;
     if (fontFailed) $('status').textContent = '已使用设备字体排版。';
-    await display(0);
+    const nextStart = pageStyle.offsets.findIndex(start => start > readingOffset);
+    await display(nextStart < 0 ? pages.length - 1 : nextStart - 1);
   } catch {
     if (token === generation) {
       $('loading').textContent = '暂时无法排版，请重新预览。';
@@ -772,10 +786,15 @@ document.addEventListener('pointerdown', e => {
 });
 function selectStyle(property, key) {
   if (state[property] === key || saving) return;
+  const readingOffset = property === 'textSize' ? pageStyle?.offsets[current] ?? 0 : 0;
   state[property] = key;
   persist();
-  render();
+  render(readingOffset);
 }
+$('textSize').onchange = event => {
+  selectStyle('textSize', event.target.value);
+  event.target.value = state.textSize;
+};
 for (const key of Object.keys(papers)) $('paper-' + key).onclick = () => selectStyle('paper', key);
 for (const key of Object.keys(fonts)) $('font-' + key).onclick = () => selectStyle('font', key);
 const genreButtons = document.querySelectorAll('button[data-genre]');
@@ -796,7 +815,7 @@ $('sheet').addEventListener('touchend', e => {
 
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && !$('genreMenu').hidden) { setGenreMenu(false); return; }
-  if (document.querySelector('dialog[open]')) return;
+  if (document.querySelector('dialog[open]') || e.target === $('textSize')) return;
   if (e.key === 'ArrowRight') display(current + 1);
   if (e.key === 'ArrowLeft') display(current - 1);
 });
