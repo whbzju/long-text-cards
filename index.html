@@ -5,7 +5,7 @@
 <meta name="theme-color" content="#e7e2d7"><title>长文卡片</title>
 <meta name="description" content="贴入文字，排成素宣、旧笺、棉麻、竹青或松烟质感书页，配五款精选阅读字体，在手机上预览、保存。">
 <link rel="preload" href="PaperKai.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="style.css?v=ios-native-photo"><script src="app.js?v=ios-native-photo" defer></script>
+<link rel="stylesheet" href="style.css?v=type-scale"><script src="app.js?v=type-scale" defer></script>
 </head>
 <body data-paper="ivory">
 <main class="reader">
@@ -38,12 +38,23 @@
       <button id="paper-celadon" data-paper="celadon" aria-pressed="false"><i class="swatch celadon"></i><span>竹青</span></button>
       <button id="paper-night" data-paper="night" aria-pressed="false"><i class="swatch night"></i><span>松烟</span></button>
     </div>
-    <div class="segments fonts" role="group" aria-label="字体选择">
-      <button id="font-kai" data-font="kai" aria-pressed="true">文楷</button>
-      <button id="font-song" data-font="song" aria-pressed="false">宋体</button>
-      <button id="font-fang" data-font="fang" aria-pressed="false">仿宋</button>
-      <button id="font-ming" data-font="ming" aria-pressed="false">明朝</button>
-      <button id="font-hei" data-font="hei" aria-pressed="false">晰黑</button>
+    <div class="typeRow">
+      <div class="segments fonts" role="group" aria-label="字体选择">
+        <button id="font-kai" data-font="kai" aria-pressed="true">文楷</button>
+        <button id="font-song" data-font="song" aria-pressed="false">宋体</button>
+        <button id="font-fang" data-font="fang" aria-pressed="false">仿宋</button>
+        <button id="font-ming" data-font="ming" aria-pressed="false">明朝</button>
+        <button id="font-hei" data-font="hei" aria-pressed="false">晰黑</button>
+      </div>
+      <label class="sizePicker">
+        <span>字号</span>
+        <select id="textSize" aria-label="正文字号">
+          <option value="small">小号</option>
+          <option value="standard" selected>标准</option>
+          <option value="large">大号</option>
+          <option value="extraLarge">特大</option>
+        </select>
+      </label>
     </div>
   </section>
   <footer>
